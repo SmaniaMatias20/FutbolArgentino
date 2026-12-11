@@ -37,8 +37,10 @@ Lista de lo que falta: [JUGADORES_FALTANTES.md](JUGADORES_FALTANTES.md).
 ## Escudos
 Por defecto se dibuja un escudo genérico con los colores y las iniciales. Para usar uno propio: `assets/escudos/<id>.png` de 128×128 con fondo transparente (por ejemplo `assets/escudos/boca_juniors.png`). Los escudos oficiales son marcas de cada club: usar solo los que se tenga permiso para usar.
 
-## Cancha
-`assets/cancha/cancha.png`: la cancha en perspectiva baja, con fondo transparente alrededor. El código la ubica para que la mitad de la cancha (`CANCHA_MEDIO` = 171, centro del círculo central, en píxeles de la imagen) quede bajo los pies de los jugadores; `CANCHA_Y_ORIGEN` = 14 es el borde de atrás del pasto. Alrededor y adelante se rellena con césped liso (`CESPED`). Se tiñe según el horario y el clima. Si se cambia la imagen, actualizar esas constantes en `partido.gd`. Los estadios con fondo propio (potrero, Obelisco) siguen con cancha de tierra.
+## Canchas
+Tres modelos en `assets/cancha/` (`cancha.png`, `cancha2.png` teal, `cancha3.png` a rayas diagonales), en perspectiva baja y con fondo transparente alrededor. Cada estadio usa uno según su número. En `CANCHAS` (`partido.gd`) va, por cada imagen: la ruta, el borde de atrás del pasto y el centro del círculo central (en píxeles de la imagen) y el color del césped de alrededor. El centro del círculo queda bajo los pies de los jugadores; alrededor y adelante se rellena con ese césped. Se tiñe según el horario y el clima.
+
+Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el código de recorte está en el historial del repo), recortar las filas 190 a 560 si tiene el mismo tamaño que las actuales y agregar una línea en `CANCHAS`. Los estadios con fondo propio (potrero, Obelisco) siguen con cancha de tierra.
 
 ## Tribunas
 `assets/cancha/tribuna.png` y `tribuna2.png` (por ahora sin público). Cada estadio usa una según su número. En `TRIBUNAS` (`partido.gd`) va, por cada imagen, la ruta y el borde de arriba y de abajo del cartel largo en píxeles de la imagen: el de abajo se pega al borde de atrás de la cancha y sobre el cartel pasa la publicidad. Se escala para cubrir todo el ancho y llegar hasta arriba de la pantalla. Para sumar otra tribuna: agregar la imagen (recortada hasta el borde de abajo del cartel) y una línea en `TRIBUNAS`. Se aclara de día y se calienta al atardecer.

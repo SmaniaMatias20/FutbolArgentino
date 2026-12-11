@@ -80,10 +80,11 @@ var reproductor: Array = []
 func _ready():
 	randomize()
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
-	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cancha", "res://assets/cancha/cancha.png"], ["tex_cartel", "res://assets/cancha/cartel.png"]]:
+	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cartel", "res://assets/cancha/cartel.png"]]:
 		if ResourceLoader.exists(par[1]):
 			set(par[0], load(par[1]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_elegir_cancha()
 	_elegir_tribuna()
 	if tex_cancha:
 		var esc := W / tex_cancha.get_width()
@@ -896,9 +897,26 @@ func _elipse(c: Vector2, r: Vector2, col: Color):
 ## Cancha dibujada (assets/cancha/cancha.png, transparente alrededor): se ubica de modo que la
 ## mitad de la cancha (centro del círculo central, y=171 en la imagen) quede bajo los pies
 ## (SUELO + 3). El borde de arriba del pasto está en y=14. Alrededor se rellena con césped liso.
-const CANCHA_Y_ORIGEN := 14.0
-const CANCHA_MEDIO := 171.0
-const CESPED := Color("0b6e07")
+## Modelos de cancha: [imagen, borde de atrás del pasto, centro del círculo central (y en la
+## imagen), color del césped de alrededor]. Cada estadio usa uno según su número.
+const CANCHAS := [
+	["res://assets/cancha/cancha.png", 14.0, 171.0, Color("0b6e07")],
+	["res://assets/cancha/cancha2.png", 41.0, 188.5, Color("006e58")],
+	["res://assets/cancha/cancha3.png", 15.0, 170.5, Color("4a6a02")],
+]
+var CANCHA_Y_ORIGEN := 14.0
+var CANCHA_MEDIO := 171.0
+var CESPED := Color("0b6e07")
+
+func _elegir_cancha():
+	var lista := CANCHAS.filter(func(x): return ResourceLoader.exists(x[0]))
+	if lista.is_empty():
+		return
+	var c: Array = lista[(Partida.estadio + 1) % lista.size()]
+	tex_cancha = load(c[0])
+	CANCHA_Y_ORIGEN = c[1]
+	CANCHA_MEDIO = c[2]
+	CESPED = c[3]
 var CANCHA_Y_DESTINO := 0.0
 
 ## Arco dibujado (assets/arco): red.png va atrás de los jugadores y palo.png adelante.
