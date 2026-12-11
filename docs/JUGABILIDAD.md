@@ -4,7 +4,7 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 
 ## Cancha
 - Pantalla base 1152×648. Piso (`SUELO`) en y = 510: los jugadores y los arcos están sobre la línea media de la cancha y el pasto sigue hacia adelante.
-- Arcos: 84 px de profundidad (`ARCO_ANCHO`), travesaño 192 px por encima del piso (`TRAVESANO`). Es gol cuando la pelota cruza entera la línea del palo por debajo del travesaño.
+- Arcos: 120 px de profundidad (`ARCO_ANCHO`), más metidos en la cancha, travesaño 192 px por encima del piso (`TRAVESANO`). Es gol cuando la pelota cruza entera la línea del palo por debajo del travesaño.
 - El travesaño es un segmento sólido desde el fondo de la red hasta el palo: la pelota rebota en él y no se puede entrar al arco por arriba.
 
 ## Jugadores

@@ -6,7 +6,7 @@ extends Node2D
 const W := 1152.0
 const H := 648.0
 const SUELO := 510.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
-const ARCO_ANCHO := 84.0        # profundidad del arco
+const ARCO_ANCHO := 120.0       # profundidad del arco (la línea de gol está a esta distancia del borde)
 const TRAVESANO := SUELO - 192.0   # altura (y) del travesaño
 const GRAVEDAD := 1900.0        # para los jugadores
 const GRAV_PELOTA := 1050.0     # la pelota flota un poco más
@@ -906,18 +906,44 @@ var CANCHA_Y_DESTINO := 0.0
 const ARCO_PALO_X := 253.5
 const ARCO_TRAV_Y := 10.0
 const ARCO_PISO_Y := 323.0
-const ARCO_ADELANTE := 45.0
+const ARCO_ADELANTE := 45.0      # cuánto más abajo que la línea de juego llega el palo delantero
+const ARCO_DELANTERO_X := 28.0   # cuánto más hacia la cancha está el palo delantero
+
+## Caño blanco con contorno oscuro (y franjas rojas si es un palo), como el de la imagen del arco.
+func _tubo(a: Vector2, b: Vector2, franjas: bool):
+	draw_line(a, b, Color("2a2d34"), 13)
+	draw_line(a, b, Color("f4f4f4"), 9)
+	if franjas:
+		var largo := a.distance_to(b)
+		var n := int(largo / 44.0)
+		for i in n:
+			if i % 2 == 1:
+				var f0 := float(i) / n
+				var f1 := float(i + 1) / n
+				draw_line(a.lerp(b, f0), a.lerp(b, f1), Color("e8452c"), 9)
+	draw_line(a + Vector2(-2, 0), b + Vector2(-2, 0), Color(1, 1, 1, 0.6), 2)
+	draw_circle(a, 6, Color("f4f4f4"))
 
 func _dibujar_arco(lado: int, frente: bool):
-	var tex: Texture2D = tex_palo if frente else tex_red
-	if tex:
-		# el palo de adelante baja hasta ARCO_ADELANTE por debajo de la línea de los jugadores,
-		# como un arco visto de frente: los jugadores quedan "adentro" de la profundidad del arco
-		var esc := (SUELO + ARCO_ADELANTE - TRAVESANO) / (ARCO_PISO_Y - ARCO_TRAV_Y)
-		var rect := Rect2(ARCO_ANCHO - ARCO_PALO_X * esc, TRAVESANO - ARCO_TRAV_Y * esc, tex.get_width() * esc, tex.get_height() * esc)
+	if tex_red:
 		if lado == 1:   # el derecho es el izquierdo espejado
 			draw_set_transform(desplazo + Vector2(W, 0), 0, Vector2(-1, 1))
-		draw_texture_rect(tex, rect, false)
+		if not frente:
+			# atrás de los jugadores: la red con el palo de atrás (el de la imagen), apoyado en la línea de juego
+			var esc := (SUELO - TRAVESANO) / (ARCO_PISO_Y - ARCO_TRAV_Y)
+			var rect := Rect2(ARCO_ANCHO - ARCO_PALO_X * esc, TRAVESANO - ARCO_TRAV_Y * esc, tex_red.get_width() * esc, tex_red.get_height() * esc)
+			draw_texture_rect(tex_red, rect, false)
+			if tex_palo:
+				draw_texture_rect(tex_palo, rect, false)
+		else:
+			# adelante de los jugadores: el palo delantero, más cerca de la cámara (más abajo y más adentro),
+			# unido al palo de atrás por el travesaño, como un arco visto de frente
+			var arriba_atras := Vector2(ARCO_ANCHO, TRAVESANO)
+			var arriba := Vector2(ARCO_ANCHO + ARCO_DELANTERO_X, TRAVESANO + ARCO_ADELANTE * 0.55)
+			var abajo := Vector2(arriba.x, SUELO + ARCO_ADELANTE)
+			_tubo(arriba_atras, arriba, false)
+			draw_line(Vector2(ARCO_ANCHO, SUELO), abajo, Color(1, 1, 1, 0.55), 3)   # línea de la base sobre el pasto
+			_tubo(arriba, abajo, true)
 		draw_set_transform(desplazo)
 		return
 	var x_palo := ARCO_ANCHO if lado == -1 else W - ARCO_ANCHO
