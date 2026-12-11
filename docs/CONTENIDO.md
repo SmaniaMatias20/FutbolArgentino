@@ -86,5 +86,6 @@ Para sumar otro tipo: una tira con cuadros del mismo alto, su máscara y una ent
 ## Botines de color
 
 - Máscaras en `assets/jugadores/botines/` (misma ruta que cada sprite), generadas con `python3 tools/mascaras_botines.py`. **Rehacerlas cada vez que se agrega o cambia un sprite de jugador.**
+- Público en amistosos: `Partida.PUBLICO` (automático, sin público, 25 %, 50 %, 75 %, lleno), fila "Público" de la previa. En torneos manda la convocatoria del club.
 - `Partida.BOTINES` define los colores (por ahora: Clásicos y Fluo). El color se elige en la previa y solo se aplica a los jugadores humanos.
 - `tools/capturar_botines.gd` graba un partido para revisar los botines en movimiento.

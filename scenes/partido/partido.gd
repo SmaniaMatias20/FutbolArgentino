@@ -178,7 +178,7 @@ func _ready():
 	var sub: String = Partida.nombre_estadio()
 	if en_torneo():
 		sub = Partida.ronda_nombre()
-	sub += " · Público: %d%%" % int(round(Partida.asistencia() * 100))
+	sub += (" · Sin público" if Partida.asistencia() <= 0.0 else " · Público: %d%%" % int(round(Partida.asistencia() * 100)))
 	es_clasico = Partida.clasico() != ""
 	cartel_inicio = sub
 	_empezar_recibimiento()
@@ -408,7 +408,7 @@ func _empezar_recibimiento():
 	var asis := Partida.asistencia()
 	var hc := Partida.colores_hinchada()
 	var cols: Array = [hc[0], hc[1], Color.WHITE, hc[0], hc[1]]
-	var n := int((PAPELITOS_CLASICO if es_clasico else PAPELITOS) * clampf(asis, 0.35, 1.0))
+	var n := int((PAPELITOS_CLASICO if es_clasico else PAPELITOS) * clampf(asis, 0.35, 1.0)) if asis > 0.0 else 0
 	for i in n:
 		papelitos.append({pos = Vector2(randf_range(-40 - margen_x, W + 40 + margen_x), randf_range(-extra - 700, -extra - 10)),
 			vel = Vector2(randf_range(-30, 30), randf_range(70, 130)), color = cols[randi() % cols.size()],
@@ -1406,7 +1406,7 @@ func _sonido_tribuna(dt: float):
 			_proximo_tema()
 	var final_tenso: bool = estado == "juego" and (gol_de_oro or (tiempo < FINAL_TENSO and absi(jugadores[0].goles - jugadores[1].goles) <= 1))
 	var contiene := smoothstep(0.72, 0.92, tension) if festejo < 0.2 else 0.0   # nadie respira
-	var base := (0.25 + 0.75 * Partida.asistencia()) * (1.15 if es_clasico else 1.0)
+	var base := (0.25 + 0.75 * Partida.asistencia() if Partida.asistencia() > 0.0 else 0.0) * (1.15 if es_clasico else 1.0)
 	var quiere := base * (1.0 - tension * 0.5) * (1.0 - bronca * 0.85) * (1.0 + festejo * 0.5) * (0.4 if estado == "fin" else 1.0)
 	if silencio_t > 0.0 or final_tenso:
 		quiere = 0.0
@@ -1867,7 +1867,7 @@ const TIRANTE_ANCHO := 20.0          # en píxeles de la tribuna
 const TIRANTE_SEPARACION := 46.0
 
 func _armar_tirantes(hc: Array, asistencia: float):
-	var n := 7 if asistencia >= 0.75 else (5 if asistencia >= 0.45 else 3)
+	var n := 7 if asistencia >= 0.75 else (5 if asistencia >= 0.45 else (3 if asistencia > 0.0 else 0))
 	var alto := tribuna_asientos.y - tribuna_asientos.x
 	var medio: float = zonas_asientos[0].get_center().x
 	for k in n:
@@ -1940,7 +1940,9 @@ func _tirar_bengalas(n: int):
 
 func _actualizar_bengalas(dt: float):
 	proxima_bengala -= dt
-	if proxima_bengala <= 0.0:
+	if proxima_bengala <= 0.0 and Partida.asistencia() <= 0.0:
+		proxima_bengala = 5.0   # estadio vacío: nadie tira bengalas
+	elif proxima_bengala <= 0.0:
 		_tirar_bengalas(1 if randf() < 0.6 else 2)
 		proxima_bengala = randf_range(BENGALA_CADA.x, BENGALA_CADA.y) / maxf(Partida.asistencia(), 0.3)
 		if es_clasico:

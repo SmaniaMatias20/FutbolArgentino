@@ -484,7 +484,9 @@ func numero_estadio() -> int:
 const CLIMAS := ["Despejado", "Lluvia", "Nieve", "Viento", "Tormenta", "Al azar"]
 const HORARIOS := ["Noche", "Día", "Atardecer", "Al azar"]
 const GOLES_LIMITE := [0, 3, 5, 7, 10]    # 0 = sin límite; si no, gana el primero en llegar
-var ajustes := {clima = 0, horario = 0, empate = true, goles = 0, poder = true}
+var ajustes := {clima = 0, horario = 0, empate = true, goles = 0, poder = true, publico = 0}
+## Público elegible en amistosos: 0 = automático (convocatoria del club), después estadio vacío a lleno.
+const PUBLICO := [-1.0, 0.0, 0.25, 0.5, 0.75, 1.0]
 
 ## Clima y horario que se usan en este partido (resuelve "Al azar").
 var clima_partido := 0
@@ -677,6 +679,9 @@ const CONVOCATORIA_DIVISION := [0.5, 0.45, 0.38, 0.32, 0.28]
 ## los torneos, cómo viene: en la liga suma estar arriba en la tabla y resta estar abajo (pesa
 ## más a medida que avanzan las fechas); en la copa cada ronda trae más gente y la final llena.
 func asistencia() -> float:
+	var p: int = clampi(int(ajustes.get("publico", 0)), 0, PUBLICO.size() - 1)
+	if not en_torneo() and p > 0:
+		return PUBLICO[p]   # amistoso con el público elegido en la previa
 	if clasico() != "":
 		return 1.0   # en un clásico la cancha se llena siempre
 	var v := equipo_local()

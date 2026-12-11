@@ -65,7 +65,7 @@ func _armar_previa():
 		claves = ["pelota", "botines", "dificultad", "tiempo", "jugar"]
 		panel_previa.position.y = 300
 	else:
-		claves = ["pelota", "botines", "estadio", "clima", "horario", "tiempo"]
+		claves = ["pelota", "botines", "estadio", "publico", "clima", "horario", "tiempo"]
 		if Partida.modo == Partida.Modo.CPU:
 			claves.append("dificultad")
 		claves.append_array(["empate", "goles", "poder", "jugar"])
@@ -104,6 +104,10 @@ func _texto_previa(k: String) -> String:
 		"estadio":
 			var n := Partida.nombre_estadio().to_upper()
 			return "ESTADIO: ◀ %s ▶" % (("DEL LOCAL · " + n) if Partida.estadio == 0 else n)
+		"publico":
+			var pp: int = a.get("publico", 0)
+			if pp == 0: return "PÚBLICO: ◀ AUTOMÁTICO (%d%%) ▶" % int(round(Partida.asistencia() * 100))
+			return "PÚBLICO: ◀ %s ▶" % ("SIN PÚBLICO" if Partida.PUBLICO[pp] == 0.0 else "ESTADIO LLENO" if Partida.PUBLICO[pp] == 1.0 else "%d%%" % int(Partida.PUBLICO[pp] * 100))
 		"clima": return "CLIMA: ◀ %s ▶" % Partida.CLIMAS[a.clima].to_upper()
 		"horario": return "HORARIO: ◀ %s ▶" % Partida.HORARIOS[a.horario].to_upper()
 		"tiempo": return "DURACIÓN: ◀ %d SEG ▶" % Partida.duracion()
@@ -127,6 +131,7 @@ func _cambiar(d: int):
 			Partida.opciones.pelota = lista[wrapi(i + d, 0, lista.size())][0]
 		"botines": Partida.opciones.botin = wrapi(Partida.botin_actual() + d, 0, Partida.BOTINES.size())
 		"estadio": Partida.estadio = wrapi(Partida.estadio + d, 0, Partida.ESTADIOS.size())
+		"publico": a.publico = wrapi(int(a.get("publico", 0)) + d, 0, Partida.PUBLICO.size())
 		"clima": a.clima = wrapi(a.clima + d, 0, Partida.CLIMAS.size())
 		"horario": a.horario = wrapi(a.horario + d, 0, Partida.HORARIOS.size())
 		"tiempo": Partida.opciones.tiempo = wrapi(Partida.opciones.tiempo + d, 0, Partida.TIEMPOS.size())
