@@ -44,6 +44,7 @@ var tex_palo: Texture2D
 var tex_pelota: Texture2D
 var tex_cancha: Texture2D
 var tex_cartel: Texture2D
+var tex_tribuna: Texture2D
 var desplazo := Vector2.ZERO
 var cartel := ""
 var cartel_sub := ""
@@ -83,6 +84,7 @@ func _ready():
 		if ResourceLoader.exists(par[1]):
 			set(par[0], load(par[1]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_elegir_tribuna()
 	if tex_cancha:
 		var esc := W / tex_cancha.get_width()
 		CANCHA_Y_DESTINO = SUELO + 3 - (CANCHA_MEDIO - CANCHA_Y_ORIGEN) * esc
@@ -751,6 +753,8 @@ func _draw():
 func _dibujar_estadio():
 	if fondo:
 		draw_texture_rect(fondo, Rect2(0, 0, W, H), false, [Color(0.55, 0.58, 0.8), Color(0.9, 0.9, 0.92), Color(0.95, 0.75, 0.62)][horario])
+	elif tex_tribuna and tex_cancha:
+		_dibujar_tribuna()
 	else:
 		# cielo según el horario
 		var cielo: Color = [Color("0b1330"), Color("7ec8f0"), Color("f08a4b")][horario]
@@ -832,6 +836,49 @@ func _dibujar_estadio():
 	for lado in [0.0, W]:
 		var s := 1.0 if lado == 0.0 else -1.0
 		draw_polyline(PackedVector2Array([Vector2(lado, y0 + 50), Vector2(lado + s * 200, y0 + 50), Vector2(lado + s * 230, H - 50), Vector2(lado, H - 50)]), linea, 3)
+
+## Tribunas dibujadas (por ahora sin público). Cada estadio usa una según su número.
+## Por cada imagen: borde de arriba y de abajo del cartel largo (en píxeles de la imagen);
+## el de abajo queda pegado al borde de atrás de la cancha.
+const TRIBUNAS := [
+	["res://assets/cancha/tribuna.png", 511.0, 583.0],
+	["res://assets/cancha/tribuna2.png", 623.0, 688.0],
+]
+var tribuna_cartel := Vector2.ZERO   # (arriba, abajo) de la tribuna elegida
+
+func _elegir_tribuna():
+	var lista := TRIBUNAS.filter(func(x): return ResourceLoader.exists(x[0]))
+	if lista.is_empty():
+		return
+	var elegida: Array = lista[Partida.estadio % lista.size()]
+	tex_tribuna = load(elegida[0])
+	tribuna_cartel = Vector2(elegida[1], elegida[2])
+
+func _dibujar_tribuna():
+	var TRIBUNA_CARTEL_ARRIBA := tribuna_cartel.x
+	var TRIBUNA_CARTEL_ABAJO := tribuna_cartel.y
+	var esc := W / tex_tribuna.get_width()
+	var arriba := CANCHA_Y_DESTINO - TRIBUNA_CARTEL_ABAJO * esc
+	var tinte: Color = [Color.WHITE, Color(1, 1, 1), Color(1.0, 0.86, 0.76)][horario]
+	if clima in [1, 4]:
+		tinte = tinte.darkened(0.25)
+	draw_texture_rect(tex_tribuna, Rect2(0, arriba, W, tex_tribuna.get_height() * esc), false, tinte)
+	if horario == 1 and clima in [0, 3]:
+		# de día: aclarar el cielo nocturno de la imagen
+		draw_rect(Rect2(0, 0, W, arriba + 110 * esc), Color(0.5, 0.78, 0.95, 0.35))
+	# publicidad que pasa sobre el cartel largo
+	var y_cartel := arriba + TRIBUNA_CARTEL_ARRIBA * esc
+	var alto := (TRIBUNA_CARTEL_ABAJO - TRIBUNA_CARTEL_ARRIBA) * esc
+	var col: Color = est.c1 if est.c1.get_luminance() < 0.55 else est.c2
+	if col.get_luminance() > 0.55:
+		col = Estilo.TINTA
+	var paso := 300.0
+	var corrido := fmod(t * 40.0, paso)
+	for i in 6:
+		var x := i * paso - corrido - paso / 2
+		var txt: String = PUBLICIDAD[posmod(i + int(t * 40.0 / paso), PUBLICIDAD.size())]
+		draw_string_outline(fuente, Vector2(x, y_cartel + alto * 0.72), txt, HORIZONTAL_ALIGNMENT_CENTER, paso, int(alto * 0.55), 5, Color(1, 1, 1, 0.8))
+		draw_string(fuente, Vector2(x, y_cartel + alto * 0.72), txt, HORIZONTAL_ALIGNMENT_CENTER, paso, int(alto * 0.55), col)
 
 func _elipse(c: Vector2, r: Vector2, col: Color):
 	var pts := PackedVector2Array()
