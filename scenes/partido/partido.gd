@@ -220,7 +220,7 @@ func _nuevo_jugador(lado: int, cpu: bool, eq: Vector2i) -> Dictionary:
 		lado = lado,
 		mira = lado,            # hacia dónde mira el dibujo: gira según hacia dónde corre            # 1 = arranca a la izquierda y ataca el arco derecho
 		eq = eq, cpu = cpu, pos = Vector2(), vel = Vector2(), en_piso = true,
-		sprite = Partida.sprite_de(equipo), paso = 0.0, silbido_t = 0.0,
+		sprite = Partida.sprite_con_botin(equipo, 0 if cpu else Partida.botin_actual()), paso = 0.0, silbido_t = 0.0,
 		local = (lado == 1) == Partida.jugador_es_local(),
 		fisico = LOCAL_FISICO if (lado == 1) == Partida.jugador_es_local() else 1.0,
 		patada_t = -1.0, pego = false, goles = 0, poder = 0.0, poder_listo = false,

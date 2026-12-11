@@ -82,3 +82,9 @@ Las hojas originales están en `assets/hinchada/fuente/` (Godot las ignora). Las
 Papeles y cuadros (para cambiar, `TIPOS_HINCHA` en `partido.gd`): común, con trapo (lo revolea en los goles), con bombo y con bandera. Cada uno tiene pose normal, de festejo (gol del local: brazos arriba, trapos, bombos) y de bronca (gol del visitante: enojados o agarrándose la cabeza).
 
 Para sumar otro tipo: una tira con cuadros del mismo alto, su máscara y una entrada en `TIPOS_HINCHA` con la cantidad de cuadros, dónde queda la cabeza (fracción del ancho del cuadro) y los cuadros de cada pose.
+
+## Botines de color
+
+- Máscaras en `assets/jugadores/botines/` (misma ruta que cada sprite), generadas con `python3 tools/mascaras_botines.py`. **Rehacerlas cada vez que se agrega o cambia un sprite de jugador.**
+- `Partida.BOTINES` define los colores (por ahora: Clásicos y Fluo). El color se elige en la previa y solo se aplica a los jugadores humanos.
+- `tools/capturar_botines.gd` graba un partido para revisar los botines en movimiento.

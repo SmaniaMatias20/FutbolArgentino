@@ -375,6 +375,49 @@ func sprite_de(e: Dictionary) -> Texture2D:
 func _dist(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
+## Botines: [nombre, color]. Color() vacío = los del sprite (negros).
+const BOTINES := [["Clásicos", null], ["Fluo", Color(0.67, 1.0, 0.16)]]
+var _sprites_botin := {}
+
+func botin_actual() -> int:
+	return clampi(int(opciones.get("botin", 0)), 0, BOTINES.size() - 1)
+
+## Sprite del equipo con los botines pintados del color elegido. Usa la máscara de
+## assets/jugadores/botines/ (tools/mascaras_botines.py) y conserva el sombreado del botín.
+func sprite_con_botin(e: Dictionary, botin: int) -> Texture2D:
+	var base := sprite_de(e)
+	if base == null or botin <= 0 or botin >= BOTINES.size():
+		return base
+	var clave := "%s|%d" % [base.resource_path, botin]
+	if _sprites_botin.has(clave):
+		return _sprites_botin[clave]
+	var ruta_m := base.resource_path.replace("assets/jugadores/", "assets/jugadores/botines/")
+	if not ResourceLoader.exists(ruta_m):
+		return base
+	var img := base.get_image()
+	var msk := (load(ruta_m) as Texture2D).get_image()
+	if img.is_compressed(): img.decompress()
+	if msk.is_compressed(): msk.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	msk.convert(Image.FORMAT_L8)
+	if msk.get_size() != img.get_size():
+		return base
+	var px := img.get_data()
+	var mk := msk.get_data()
+	var col: Color = BOTINES[botin][1]
+	for i in mk.size():
+		if mk[i] > 127:
+			var o := i * 4
+			var l := (px[o] + px[o + 1] + px[o + 2]) / 3.0
+			var k := clampf((l - 15.0) / 70.0, 0.0, 1.0) * 1.6
+			var f := 0.35 + 0.65 * k
+			px[o] = clampi(int(col.r * 255 * f), 0, 255)
+			px[o + 1] = clampi(int(col.g * 255 * f), 0, 255)
+			px[o + 2] = clampi(int(col.b * 255 * f), 0, 255)
+	var tex := ImageTexture.create_from_image(Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, px))
+	_sprites_botin[clave] = tex
+	return tex
+
 ## Primer cuadro (quieto) del jugador dibujado, para mostrarlo en los menús.
 func foto_de(e: Dictionary) -> Texture2D:
 	var spr := sprite_de(e)
