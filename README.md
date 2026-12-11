@@ -18,7 +18,9 @@ Juego de cabezones 1 contra 1 (estilo *Head Ball*) hecho en **Godot 4.6**, con e
 
 En la liga y la copa, después del equipo elegís la **dificultad del torneo** (y la duración de los partidos); queda fija hasta terminarlo. El torneo en curso se guarda: aparece **Continuar** en el menú.
 
-**Vitrina de trofeos:** cada Copa Argentina y cada Liga Profesional que ganás queda en la vitrina con el escudo y el nombre del equipo que usaste, la dificultad en que lo ganaste y la fecha.
+**Vitrina:** dos solapas. En **Trofeos** queda cada Copa Argentina y cada Liga Profesional que ganás, con el escudo y el nombre del equipo que usaste, la dificultad y la fecha, y una plaqueta por cada clásico ganado. En **Logros** están los 15 desafíos (ganar 10 a 0, salir campeón invicto, ganarle a Boca en la Bombonera…), con medalla dorada los conseguidos.
+
+**Hinchada que se escucha:** murmullo que sube cuando hay peligro de gol, cántico con bombo, "uhhh" en las que se erran, explosión con el gol del local y silbatina al visitante. Los sonidos se generan con `tools/generar_sonidos.py`.
 
 ## Reglas
 - **Empates:** valen en la liga, los amistosos y los partidos rápidos. En la Copa (mata-mata) hay **tiempo extra** de 30 s y, si siguen iguales, **gol de oro**. En los amistosos se puede elegir "Empate: NO".
@@ -54,7 +56,7 @@ scenes/menu/                menú principal (modos y opciones: dificultad, durac
 scenes/select/              selección: equipo, equipo rival y previa (estadio, clima y reglas)
 scenes/torneo/torneo.gd     tabla de la liga / cruces de la copa y próximo partido
 scenes/torneo/armar_copa.gd elegir los participantes de la Copa Argentina
-scenes/vitrina/             vitrina de trofeos (Partida.vitrina)
+scenes/vitrina/             vitrina: trofeos (Partida.vitrina) y logros (Partida.logros)
 scenes/partido/partido.gd   el partido: física, IA, clima, dibujo, HUD, sonido, pausa y final
 scenes/ui/                  estilo de menús, escudo genérico, grilla de equipos
 assets/jugadores/           jugadores genéricos por colores (kit); equipos/ tiene los propios de cada club

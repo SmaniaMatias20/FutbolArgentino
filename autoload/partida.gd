@@ -54,6 +54,84 @@ var titulos := {}
 ## Vitrina: cada título ganado, con el equipo que se usó.
 ## Cada uno: {tipo: "copa" | "liga", torneo, equipo (id), nombre, c1, c2, fecha "AAAA-MM-DD"}.
 var vitrina: Array = []
+## Logros desbloqueados: id -> fecha "AAAA-MM-DD". Se ven en la vitrina, solapa LOGROS.
+var logros := {}
+
+## Logros: [id, nombre, cómo se consigue, ícono de la medalla]. Solo cuentan contra la PC.
+const LOGROS := [
+	["primer_triunfo", "PRIMER TRIUNFO", "Ganale un partido a la PC.", "1"],
+	["arco_en_cero", "ARCO EN CERO", "Ganá un partido sin que te hagan goles.", "0"],
+	["diez_a_cero", "PALIZA HISTÓRICA", "Ganá un partido 10 a 0.", "10"],
+	["remontada", "REMONTADA", "Ganá un partido que ibas perdiendo por 2 goles.", "↑"],
+	["gol_de_fuego", "GOL DE FUEGO", "Hacé un gol con el remate de fuego.", "⚡"],
+	["bombonera", "GANAR EN LA BOMBONERA", "Ganale a Boca de visitante en la Bombonera.", "BJ"],
+	["monumental", "GANAR EN EL MONUMENTAL", "Ganale a River de visitante en el Monumental.", "RP"],
+	["superclasico", "SUPERCLÁSICO", "Ganá un Boca – River.", "SC"],
+	["cinco_clasicos", "REY DE LOS CLÁSICOS", "Ganá 5 clásicos distintos.", "5"],
+	["bajo_tormenta", "BAJO LA TORMENTA", "Ganá un partido con tormenta.", "☂"],
+	["campeon", "CAMPEÓN", "Salí campeón de la liga o de la Copa Argentina.", "★"],
+	["campeon_invicto", "CAMPEÓN INVICTO", "Salí campeón de la liga sin perder ningún partido.", "♛"],
+	["doblete", "DOBLETE", "Ganá la liga y la Copa Argentina.", "2"],
+	["campeon_crack", "CAMPEÓN CRACK", "Salí campeón en dificultad CRACK.", "C"],
+	["desde_el_ascenso", "DESDE EL ASCENSO", "Ganá la Copa Argentina con un equipo del ascenso.", "↗"],
+]
+
+## Desbloquea un logro (si no lo tenía). Devuelve true si es nuevo.
+func desbloquear(id: String) -> bool:
+	if logros.has(id):
+		return false
+	logros[id] = Time.get_date_string_from_system()
+	return true
+
+func logro(id: String) -> Array:
+	for l in LOGROS:
+		if l[0] == id:
+			return l
+	return []
+
+## Al terminar un partido contra la PC (vs PC, liga o copa).
+func revisar_logros_partido(g_mio: int, g_rival: int, perdia_por: int, clima_jugado: int):
+	if g_mio > g_rival:
+		desbloquear("primer_triunfo")
+		if g_rival == 0:
+			desbloquear("arco_en_cero")
+			if g_mio >= 10:
+				desbloquear("diez_a_cero")
+		if perdia_por >= 2:
+			desbloquear("remontada")
+		if clima_jugado == 4:
+			desbloquear("bajo_tormenta")
+		var cancha: String = _estadio_real().club
+		var rival: String = equipo(equipo_r).id
+		if rival == "boca_juniors" and cancha == "boca_juniors":
+			desbloquear("bombonera")
+		if rival == "river_plate" and cancha == "river_plate":
+			desbloquear("monumental")
+	_logros_desde_vitrina()
+	guardar()
+
+## Los logros que salen de lo que ya hay en la vitrina (títulos y clásicos).
+func _logros_desde_vitrina():
+	var tipos := {}
+	var clasicos := {}
+	for e in vitrina:
+		tipos[e.tipo] = true
+		if e.tipo == "clasico":
+			clasicos[e.torneo] = true
+			if e.torneo == "SUPERCLÁSICO":
+				desbloquear("superclasico")
+		else:
+			desbloquear("campeon")
+			if int(e.get("dificultad", -1)) == 3:
+				desbloquear("campeon_crack")
+			if e.tipo == "copa":
+				var v := buscar_equipo(e.equipo)
+				if v.x > 0:
+					desbloquear("desde_el_ascenso")
+	if tipos.has("liga") and tipos.has("copa"):
+		desbloquear("doblete")
+	if clasicos.size() >= 5:
+		desbloquear("cinco_clasicos")
 
 # ======================================================================== básicos
 
@@ -354,6 +432,43 @@ func retomar_torneo():
 	_preparar_partido_torneo()
 
 ## Colores de la hinchada: la del equipo local (en el fútbol argentino no hay público visitante).
+## Clásicos: rivales de toda la vida. Cuando se cruzan, la cancha se llena, el cartel de
+## inicio dice el nombre del clásico, hay más bengalas y ganarlo deja un trofeo en la vitrina.
+const CLASICOS := [
+	["boca_juniors", "river_plate", "SUPERCLÁSICO"],
+	["racing_club", "independiente", "CLÁSICO DE AVELLANEDA"],
+	["rosario_central", "newell_s_old_boys", "CLÁSICO ROSARINO"],
+	["estudiantes_de_la_plata", "gimnasia_de_la_plata", "CLÁSICO PLATENSE"],
+	["san_lorenzo", "huracan", "CLÁSICO PORTEÑO"],
+	["talleres", "belgrano", "CLÁSICO CORDOBÉS"],
+	["union", "colon", "CLÁSICO SANTAFESINO"],
+	["banfield", "lanus", "CLÁSICO DEL SUR"],
+	["gimnasia_de_mendoza", "independiente_rivadavia", "CLÁSICO MENDOCINO"],
+	["atletico_tucuman", "san_martin_de_tucuman", "CLÁSICO TUCUMANO"],
+	["central_cordoba_sde", "atletico_mitre_sde", "CLÁSICO SANTIAGUEÑO"],
+	["velez_sarsfield", "ferro_carril_oeste", "CLÁSICO DEL OESTE"],
+	["chacarita_juniors", "atlanta", "CLÁSICO DE VILLA CRESPO"],
+	["platense", "tigre", "CLÁSICO DE ZONA NORTE"],
+]
+
+## Nombre del clásico que se juega (equipo del jugador 1 contra el rival) o "" si no es clásico.
+func clasico() -> String:
+	var a: String = equipo(equipo_j).id
+	var b: String = equipo(equipo_r).id
+	for c in CLASICOS:
+		if (c[0] == a and c[1] == b) or (c[0] == b and c[1] == a):
+			return c[2]
+	return ""
+
+## Ganar un clásico (no en 2 jugadores) deja una plaqueta en la vitrina.
+func registrar_clasico_ganado(g_mio: int, g_rival: int):
+	var q := equipo(equipo_j)
+	var r := equipo(equipo_r)
+	vitrina.append({tipo = "clasico", torneo = clasico(), equipo = q.id, nombre = q.nombre, c1 = q.c1, c2 = q.c2,
+		rival = r.id, rival_nombre = r.nombre, rival_c1 = r.c1, rival_c2 = r.c2, resultado = "%d - %d" % [g_mio, g_rival],
+		fecha = Time.get_date_string_from_system(), dificultad = dificultad_torneo() if en_torneo() else int(opciones.dificultad)})
+	guardar()
+
 func colores_hinchada() -> Array:
 	var q := equipo(equipo_local())
 	return [Color(q.c1), Color(q.c2)]
@@ -376,6 +491,8 @@ const CONVOCATORIA_DIVISION := [0.5, 0.45, 0.38, 0.32, 0.28]
 ## los torneos, cómo viene: en la liga suma estar arriba en la tabla y resta estar abajo (pesa
 ## más a medida que avanzan las fechas); en la copa cada ronda trae más gente y la final llena.
 func asistencia() -> float:
+	if clasico() != "":
+		return 1.0   # en un clásico la cancha se llena siempre
 	var v := equipo_local()
 	var a: float = CONVOCATORIA.get(equipo(v).id, CONVOCATORIA_DIVISION[clampi(v.x, 0, CONVOCATORIA_DIVISION.size() - 1)])
 	if en_torneo():
@@ -511,6 +628,9 @@ func _titulo(clave: String):
 	vitrina.append({tipo = "liga" if clave == "ligas" else "copa", torneo = torneo.nombre, equipo = id,
 		nombre = q.nombre, c1 = q.c1, c2 = q.c2, fecha = Time.get_date_string_from_system(),
 		dificultad = dificultad_torneo()})
+	if clave == "ligas" and int(torneo.tabla[torneo.mio].pp) == 0:
+		desbloquear("campeon_invicto")
+	_logros_desde_vitrina()
 
 func _vitrina_desde_titulos():
 	for id in titulos:
@@ -547,6 +667,7 @@ func guardar():
 	c.set_value("opciones", "valores", opciones)
 	c.set_value("progreso", "titulos", titulos)
 	c.set_value("progreso", "vitrina", vitrina)
+	c.set_value("progreso", "logros", logros)
 	c.set_value("opciones", "ajustes", ajustes)
 	c.set_value("torneo", "estado", torneo)
 	c.set_value("torneo", "seleccion", [equipo_j, modo])
@@ -563,6 +684,8 @@ func cargar():
 	vitrina = c.get_value("progreso", "vitrina", [])
 	if vitrina.is_empty():
 		_vitrina_desde_titulos()   # guardados viejos: solo tenían la cuenta por club
+	logros = c.get_value("progreso", "logros", {})
+	_logros_desde_vitrina()   # los títulos ganados antes de que existieran los logros también cuentan
 	var a = c.get_value("opciones", "ajustes", {})
 	for k in a:
 		ajustes[k] = a[k]

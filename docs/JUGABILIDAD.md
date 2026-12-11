@@ -51,6 +51,53 @@ La **hinchada es toda del local** (como en el fútbol argentino, sin público vi
 
 Medido con `--demo` (PC contra PC): el local hizo el 56 % de los goles (37 contra 29 en ocho partidos).
 
+## Clásicos
+
+Cuando se cruzan rivales históricos (tabla `CLASICOS` en `autoload/partida.gd`) el partido es un clásico, en cualquier modo:
+
+- La cancha se llena (público 100 %), sin importar el club ni la tabla.
+- El cartel de inicio dice el nombre del clásico ("¡SUPERCLÁSICO!", "¡CLÁSICO ROSARINO!"…) en vez de "¡A JUGAR!", y la tribuna recibe a los equipos con tres bengalas.
+- Durante el partido las bengalas salen 2,5 veces más seguido, y cada gol del local prende tres.
+- Ganarlo contra la PC (vs PC, liga o copa; no en 2 jugadores) deja una plaqueta en la vitrina: escudo de madera con el nombre del clásico, los dos escudos y el resultado.
+
+Clásicos cargados: Boca–River (Superclásico), Racing–Independiente (de Avellaneda), Central–Newell's (rosarino), Estudiantes–Gimnasia (platense), San Lorenzo–Huracán (porteño), Talleres–Belgrano (cordobés), Unión–Colón (santafesino), Banfield–Lanús (del Sur), Gimnasia de Mendoza–Independiente Rivadavia (mendocino), Atlético Tucumán–San Martín de Tucumán (tucumano), Central Córdoba–Mitre de Santiago (santiagueño), Vélez–Ferro (del Oeste), Chacarita–Atlanta (de Villa Crespo) y Platense–Tigre (de zona norte).
+
+## Sonido de la tribuna
+
+Los sonidos de la hinchada son WAV en `assets/sonidos/`, generados por `tools/generar_sonidos.py` (numpy y scipy; muchas voces sintetizadas con formantes de vocales, bombo y reverberación). Si se cambia el script, se vuelve a correr y se reimporta el proyecto. `murmullo.wav` y `canto.wav` tienen el loop activado en su `.import`.
+
+- **Murmullo** (siempre de fondo): sube de volumen y un poco de tono con la *tensión*, que es la pelota cerca de la línea de un arco, abajo y yendo hacia él.
+- **Cántico con bombo** (loop de 16 tiempos de 0,38 s, el compás de la tribuna dibujada): baja mientras hay peligro, se apaga con un gol del visitante y suena más fuerte en el festejo.
+- **"Uhhh":** cuando hubo peligro de verdad (tensión > 0,75) y se diluye sin gol, o cuando la pelota pega fuerte en el palo. Como mucho uno cada 4 segundos.
+- **Gol del local:** explosión de "¡GOOOL!". **Gol del visitante:** lamento y silbatina.
+- **Silbatina:** cuando el visitante toca la pelota cerca del arco local (la misma que le baja el poder).
+- **Cantos grabados por club:** si existe `assets/sonidos/hinchadas/<id del club>/` con archivos `.ogg`, `.wav` o `.mp3`, la hinchada local canta esos temas en vez del cántico sintetizado, al azar y uno detrás del otro; el primero arranca por la mitad. Mientras hay peligro bajan menos que el sintetizado (la gente sigue cantando). Cada club lleva 4 temas de hasta 75 segundos (unos 1,7 MB, OGG mono de 32 kHz), cortados de un enganchado por las pausas entre tema y tema. Por ahora Boca y River (el de River es una grabación continua de cancha, cortado en los cambios de canto). Para sumar otro club alcanza con crear su carpeta.
+- Todo suena más fuerte con más público y un poco más en los clásicos. Con el sonido apagado en Opciones no suena nada.
+
+## Logros
+
+Quince desafíos (`LOGROS` en `autoload/partida.gd`) que se ven en la vitrina, solapa LOGROS. Solo cuentan los partidos contra la PC (vs PC, liga y copa). Al terminar el partido, los logros nuevos aparecen debajo de los botones.
+
+| Logro | Cómo se consigue |
+|---|---|
+| Primer triunfo | Ganarle un partido a la PC |
+| Arco en cero | Ganar sin que te hagan goles |
+| Paliza histórica | Ganar 10 a 0 |
+| Remontada | Ganar un partido que ibas perdiendo por 2 goles |
+| Gol de fuego | Hacer un gol con el remate de fuego |
+| Ganar en la Bombonera | Ganarle a Boca en la Bombonera |
+| Ganar en el Monumental | Ganarle a River en el Monumental |
+| Superclásico | Ganar un Boca–River |
+| Rey de los clásicos | Ganar 5 clásicos distintos |
+| Bajo la tormenta | Ganar con tormenta |
+| Campeón | Salir campeón de la liga o de la copa |
+| Campeón invicto | Salir campeón de la liga sin perder ningún partido |
+| Doblete | Ganar la liga y la Copa Argentina |
+| Campeón crack | Salir campeón en dificultad CRACK |
+| Desde el ascenso | Ganar la Copa Argentina con un equipo que no es de Primera |
+
+Los que salen de la vitrina (títulos y clásicos) también se dan al cargar un guardado viejo.
+
 ## Saque
 - Al arrancar, la pelota cae en el medio. Después de un gol, cae delante del que lo recibió, en su mitad.
 - Durante 0,9 s (`SAQUE_SIN_PATEAR`) nadie puede patear: solo moverse y cabecear. Evita los goles directos desde el saque.

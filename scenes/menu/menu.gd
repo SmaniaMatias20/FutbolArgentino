@@ -62,7 +62,7 @@ func _armar():
 func _textos() -> Dictionary:
 	return {continuar = "CONTINUAR " + ("LIGA" if Partida.torneo.get("tipo") == "liga" else "COPA"),
 		cpu = "PARTIDO VS PC", versus = "2 JUGADORES", liga = "TORNEO DE LIGA", copa = "COPA ARGENTINA",
-		vitrina = "VITRINA DE TROFEOS" + (" (%d)" % Partida.vitrina.size() if not Partida.vitrina.is_empty() else ""),
+		vitrina = "VITRINA",
 		opciones = "OPCIONES", salir = "SALIR",
 		dificultad = "DIFICULTAD: ◀ %s ▶" % Partida.DIFICULTADES[Partida.opciones.dificultad][0],
 		tiempo = "TIEMPO: ◀ %d SEG ▶" % Partida.duracion(),
