@@ -283,6 +283,7 @@ func _physics_process(dt: float):
 		queue_redraw()
 		return
 	_actualizar_bengalas(dt)
+	_mover_humo_cancha(dt)
 	_mover_papelitos(dt)
 	estado_t += dt
 	_mover_clima(dt)
@@ -2465,6 +2466,7 @@ const EVENTOS := {
 	pinchada = ["¡SE PINCHÓ LA PELOTA!", "No pica y pesa una tonelada", 10.0],
 	doble = ["¡GOL DOBLE!", "Los goles valen 2", 15.0],
 	lunar = ["¡GRAVEDAD LUNAR!", "Saltos altísimos y la pelota flota", 12.0],
+	humo = ["¡BENGALAS A LA CANCHA!", "La hinchada local tiró bengalas", 16.0],
 	invertidos = ["¡CONTROLES INVERTIDOS!", "Izquierda es derecha y derecha es izquierda", 10.0],
 }
 const INVERTIDOS_CPU := 2.5   # segundos que tarda la PC en acostumbrarse a los controles invertidos
@@ -2480,9 +2482,14 @@ func _mover_eventos(dt: float):
 	if evento == "":
 		proximo_evento -= dt
 		if proximo_evento <= 0.0 and tiempo > 6.0:
-			evento = EVENTOS.keys().pick_random()
+			var posibles: Array = EVENTOS.keys()
+			if Partida.asistencia() <= 0.0:
+				posibles = posibles.filter(func(k): return str(k) != "humo")   # sin gente nadie tira bengalas
+			evento = posibles.pick_random()
 			evento_t = EVENTOS[evento][2]
 			_mostrar_cartel(EVENTOS[evento][0], EVENTOS[evento][1], 1.8)
+			if evento == "humo":
+				_tirar_bengalas_cancha()
 			_sonar("silbato")
 	else:
 		evento_t -= dt
@@ -2493,6 +2500,7 @@ func _mover_eventos(dt: float):
 				"doble": _mostrar_cartel("SE TERMINÓ EL GOL DOBLE", "", 1.2)
 				"lunar": _mostrar_cartel("¡VOLVIÓ LA GRAVEDAD!", "", 1.2)
 				"invertidos": _mostrar_cartel("¡CONTROLES NORMALES!", "", 1.2)
+				"humo": pass   # el humo se va disipando solo (ver _mover_humo_cancha)
 			evento = ""
 			proximo_evento = randf_range(EVENTO_CADA.x, EVENTO_CADA.y)
 	# luz: el corte titila al irse y al volver; la baja tensión parpadea todo el rato
@@ -2511,6 +2519,7 @@ func _mover_eventos(dt: float):
 func _dibujar_evento():
 	if estado == "fin":
 		return
+	_dibujar_humo_cancha()
 	if luz_evento < 0.99:
 		draw_rect(Rect2(-margen_x - 20, 0, W + 2 * margen_x + 40, H + extra + 200), Color(0.0, 0.0, 0.04, (1.0 - luz_evento) * 0.9))
 		if not pelota.is_empty() and estado in ["juego", "gol", "previa"]:   # la pelota se ve apenas
@@ -2547,3 +2556,88 @@ func _dibujar_evento():
 		var y := 100.0
 		draw_rect(Rect2(x, y, 240, 30), Color(0.1, 0.1, 0.1, 0.85))
 		draw_string(fuente, Vector2(x, y + 22), "PELOTA PINCHADA  %d\"" % ceili(evento_t), HORIZONTAL_ALIGNMENT_CENTER, 240, 16, Color(1, 0.85, 0.3))
+
+# ---- bengalas a la cancha: caen 3 desde la tribuna y llenan todo de humo del color del local
+
+const HUMO_CANCHA_MAX := 220
+const HUMO_EMITE := 8.0          # segundos que larga humo cada bengala
+const HUMO_ALFA := 0.085         # alfa de cada nube (se suman: tapa, pero se sigue viendo el juego)
+var bengalas_cancha: Array = []  # {pos, vel, en_piso, emitir, vida, color}
+var humo_cancha: Array = []      # {pos, vel, r, crece, vida, dur, color}
+var tex_nube: Texture2D
+
+func _tirar_bengalas_cancha():
+	if Partida.asistencia() <= 0.0:
+		return   # sin gente no hay quien las tire
+	var hc := Partida.colores_hinchada()
+	for k in 3:   # una por tercio de cancha, así el humo tapa todo parejo
+		var x := W * (0.2 + 0.3 * k) + randf_range(-60, 60)
+		var destino := Vector2(clampf(x + randf_range(-70, 70), 140, W - 140), SUELO + randf_range(15, 95))
+		var desde := Vector2(x, randf_range(-60, 140))
+		var dur := randf_range(0.9, 1.3)
+		var vel := Vector2((destino.x - desde.x) / dur, (destino.y - desde.y) / dur - 0.5 * 900.0 * dur)
+		bengalas_cancha.append({pos = desde, vel = vel, en_piso = false, emitir = 0.0, vida = 0.0, color = hc[k % 2], llega = destino.y})
+
+func _mover_humo_cancha(dt: float):
+	for b in bengalas_cancha:
+		b.vida += dt
+		if not b.en_piso:
+			b.vel.y += 900.0 * dt
+			b.pos += b.vel * dt
+			if b.vel.y > 0 and b.pos.y >= b.llega:
+				b.pos.y = b.llega
+				b.en_piso = true
+				b.vida = 0.0
+		elif b.vida < HUMO_EMITE:
+			b.emitir -= dt
+			while b.emitir <= 0.0 and humo_cancha.size() < HUMO_CANCHA_MAX:
+				b.emitir += 0.07
+				var c: Color = b.color.lerp(Color.WHITE, randf_range(0.1, 0.35))
+				humo_cancha.append({pos = b.pos + Vector2(randf_range(-8, 8), -6), vel = Vector2(randf_range(-170, 170), randf_range(-170, -60)),
+					r = randf_range(24, 40), crece = randf_range(40, 70), vida = 0.0, dur = randf_range(6.0, 9.0), color = c})
+	bengalas_cancha = bengalas_cancha.filter(func(b): return not b.en_piso or b.vida < HUMO_EMITE + 1.0)
+	for h in humo_cancha:
+		h.vida += dt
+		h.pos += h.vel * dt
+		h.vel *= 1.0 - 0.45 * dt      # se frena y se queda flotando
+		h.vel.y -= 6.0 * dt           # sube despacito
+		h.r += h.crece * dt
+	humo_cancha = humo_cancha.filter(func(h): return h.vida < h.dur)
+
+func _dibujar_humo_cancha():
+	if humo_cancha.is_empty() and bengalas_cancha.is_empty():
+		return
+	if tex_nube == null:
+		var g := GradientTexture2D.new()
+		g.width = 64
+		g.height = 64
+		g.fill = GradientTexture2D.FILL_RADIAL
+		g.fill_from = Vector2(0.5, 0.5)
+		g.fill_to = Vector2(1.0, 0.5)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gr.add_point(0.55, Color(1, 1, 1, 0.6))
+		g.gradient = gr
+		tex_nube = g
+	# velo parejo sobre toda la pantalla, del color del local: crece con el humo y se va con él
+	var velo := clampf(humo_cancha.size() / 140.0, 0.0, 1.0)
+	if velo > 0.0:
+		var hc := Partida.colores_hinchada()
+		var cv: Color = hc[0].lerp(Color.WHITE, 0.25)
+		cv.a = 0.22 * velo
+		draw_rect(Rect2(-margen_x - 20, 0, W + 2 * margen_x + 40, H + extra + 200), cv)
+	for h in humo_cancha:
+		var k: float = h.vida / h.dur
+		var a: float = HUMO_ALFA * minf(1.0, h.vida * 2.0) * (1.0 - k * k)
+		var c: Color = h.color
+		c.a = a
+		draw_texture_rect(tex_nube, Rect2(h.pos + desplazo - Vector2(h.r, h.r), Vector2(h.r, h.r) * 2), false, c)
+	for b in bengalas_cancha:   # la bengala encendida, con su brillo
+		if b.en_piso and b.vida >= HUMO_EMITE:
+			continue
+		var p: Vector2 = b.pos + desplazo
+		var r := 7.0 + sin(t * 40 + b.pos.x) * 1.5
+		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r) * 3, Vector2(r, r) * 6), false, Color(1.0, 0.35, 0.15, 0.6))
+		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r), Vector2(r, r) * 2), false, Color(1.0, 0.95, 0.7, 1.0))
+		draw_line(p, p + Vector2(0, 10), Color(0.2, 0.2, 0.2), 4)

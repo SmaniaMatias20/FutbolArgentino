@@ -235,3 +235,4 @@ Cada 14 a 24 segundos (el primero entre 8 y 14) pasa un evento al azar, de a uno
 | Gol doble | 15 s | Los goles valen 2; cartel "GOL x2" con cuenta regresiva |
 | Gravedad lunar | 12 s | Gravedad al 40 % para jugadores y pelota: el salto pasa de ~164 a ~416 px y la pelota tarda 2,5 veces más en subir. Prueba: `tools/prueba_lunar.gd` |
 | Controles invertidos | 10 s | Izquierda y derecha dadas vuelta para los humanos (teclado, joystick y táctil); saltar, patear y poder no cambian. La PC está confundida los primeros 2,5 s y después se acostumbra. Prueba: `tools/prueba_invertidos.gd` |
+| Bengalas a la cancha | 16 s | Caen 3 bengalas desde la tribuna (una por tercio de cancha) y largan humo 8 s con los colores del local; un velo parejo tapa toda la pantalla pero se sigue viendo el juego, y el humo se disipa solo. No sale sin público. Prueba: `tools/prueba_humo.gd` |
