@@ -5,7 +5,7 @@ extends Node2D
 
 const W := 1152.0
 const H := 648.0
-const SUELO := 420.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
+const SUELO := 450.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
 const ARCO_ANCHO := 84.0        # profundidad del arco
 const TRAVESANO := SUELO - 192.0   # altura (y) del travesaño
 const GRAVEDAD := 1900.0        # para los jugadores
@@ -818,6 +818,10 @@ func _dibujar_estadio():
 			tinte = tinte.lerp(Color(0.95, 0.97, 1.0), 0.3)
 		var origen := Rect2(0, CANCHA_Y_ORIGEN, tex_cancha.get_width(), tex_cancha.get_height() - CANCHA_Y_ORIGEN)
 		var esc := W / tex_cancha.get_width()
+		draw_rect(Rect2(0, CANCHA_Y_DESTINO, W, H - CANCHA_Y_DESTINO), CESPED * tinte)
+		for i in 6:   # franjas suaves en el césped de adelante
+			var y := CANCHA_Y_DESTINO + origen.size.y * esc + i * 18.0
+			draw_rect(Rect2(0, y, W, 9), Color(1, 1, 1, 0.03))
 		draw_texture_rect_region(tex_cancha, Rect2(0, CANCHA_Y_DESTINO, W, origen.size.y * esc), origen, tinte)
 		return
 	# la cancha
@@ -857,12 +861,14 @@ func _elegir_tribuna():
 func _dibujar_tribuna():
 	var TRIBUNA_CARTEL_ARRIBA := tribuna_cartel.x
 	var TRIBUNA_CARTEL_ABAJO := tribuna_cartel.y
-	var esc := W / tex_tribuna.get_width()
+	# escala para cubrir todo el ancho y llegar hasta arriba de la pantalla (centrada)
+	var esc := maxf(W / tex_tribuna.get_width(), CANCHA_Y_DESTINO / TRIBUNA_CARTEL_ABAJO)
 	var arriba := CANCHA_Y_DESTINO - TRIBUNA_CARTEL_ABAJO * esc
+	var ancho := tex_tribuna.get_width() * esc
 	var tinte: Color = [Color.WHITE, Color(1, 1, 1), Color(1.0, 0.86, 0.76)][horario]
 	if clima in [1, 4]:
 		tinte = tinte.darkened(0.25)
-	draw_texture_rect(tex_tribuna, Rect2(0, arriba, W, tex_tribuna.get_height() * esc), false, tinte)
+	draw_texture_rect(tex_tribuna, Rect2((W - ancho) / 2, arriba, ancho, tex_tribuna.get_height() * esc), false, tinte)
 	if horario == 1 and clima in [0, 3]:
 		# de día: aclarar el cielo nocturno de la imagen
 		draw_rect(Rect2(0, 0, W, arriba + 110 * esc), Color(0.5, 0.78, 0.95, 0.35))
@@ -887,11 +893,12 @@ func _elipse(c: Vector2, r: Vector2, col: Color):
 		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
 	draw_polyline(pts, col, 3)
 
-## Cancha dibujada: se usa desde el borde de arriba del pasto (y=378 en la imagen) y se ubica
-## de modo que la mitad de la cancha (centro del círculo central, y=597 en la imagen) quede
-## bajo los pies (SUELO + 3): los jugadores corren por el medio y la cancha sigue hacia adelante.
-const CANCHA_Y_ORIGEN := 378.0
-const CANCHA_MEDIO := 597.0
+## Cancha dibujada (assets/cancha/cancha.png, transparente alrededor): se ubica de modo que la
+## mitad de la cancha (centro del círculo central, y=171 en la imagen) quede bajo los pies
+## (SUELO + 3). El borde de arriba del pasto está en y=14. Alrededor se rellena con césped liso.
+const CANCHA_Y_ORIGEN := 14.0
+const CANCHA_MEDIO := 171.0
+const CESPED := Color("0b6e07")
 var CANCHA_Y_DESTINO := 0.0
 
 ## Arco dibujado (assets/arco): red.png va atrás de los jugadores y palo.png adelante.
