@@ -47,7 +47,7 @@ Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el c�
 
 ## Arco y pelota
 - `assets/arco/red.png`: el arco completo tal cual la imagen original (es el **arco izquierdo**; el derecho se espeja). Se dibuja atrás de los jugadores.
-- `assets/arco/palo.png`: solo el marco de adelante (los caños más cercanos a la cámara), mismo tamaño y posición; se dibuja adelante de los jugadores.
+- `assets/arco/palo.png`: la cara de adelante del arco (caños y red del costado más cercano a la cámara), mismo tamaño y posición; se dibuja adelante de los jugadores y de la pelota, así cuando la pelota entra queda detrás de esa red.
 - Ubicación: el centro de la boca del arco (entre el palo cercano y el lejano, `ARCO_BOCA` en píxeles de la imagen) va en la línea de gol (`ARCO_ANCHO`, 85 px del borde) a la altura de la línea de juego. Escala `ARCO_ESCALA` = 0,17.
 - Colisión: travesaño en `TRAVESANO` (168 px arriba del piso); es gol al cruzar `ARCO_ANCHO` por debajo del travesaño.
 - `assets/pelota/pelota.png`: la pelota, gira por código.
