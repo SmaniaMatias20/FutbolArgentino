@@ -1927,6 +1927,8 @@ var gol_relampago := false   # y uno en los primeros 5 s después de un saque
 var tex_humo: Texture2D
 
 func _tirar_bengalas(n: int):
+	if Partida.asistencia() <= 0.0:
+		return   # estadio vacío: ni bengalas ni humo
 	if hinchas_filas.is_empty() or tex_tribuna == null:
 		return
 	var hc := Partida.colores_hinchada()
