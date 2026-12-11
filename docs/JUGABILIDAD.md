@@ -6,6 +6,8 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 - Pantalla base 1152×648. Piso (`SUELO`) en y = 510: los jugadores y los arcos están sobre la línea media de la cancha y el pasto sigue hacia adelante.
 - Arcos: línea de gol a 85 px del borde (`ARCO_ANCHO`), travesaño 168 px arriba del piso (`TRAVESANO`). Es gol cuando la pelota cruza entera la línea por debajo del travesaño.
 - El travesaño es un segmento sólido desde el fondo de la red hasta el palo: la pelota rebota en él y no se puede entrar al arco por arriba.
+- Si la pelota queda arriba del arco, rueda hacia la cancha (`TECHO_RODAR`, 170 px/s): nunca se queda quieta en el techo de la red.
+- Los jugadores no se meten en el arco: su centro llega hasta 28 px antes de la línea de gol (`ARCO_PISAR`), apoyados en el palo. Con esto, PC contra PC siguen saliendo unos 7 goles por partido.
 
 ## Jugadores
 | Valor | Número |
@@ -23,8 +25,10 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 - Bajo el travesaño la cabeza choca; por arriba no se puede meter dentro del arco.
 
 ## Pelota
-- Radio 17, gravedad 1150, velocidad máxima 1500. El aire la frena (`ROCE_AIRE`, 0,6 por segundo en horizontal).
-- Pica con un rebote de 0,68 y frena 10 % por pique (cambia con el clima).
+- Radio 17, gravedad 1150, velocidad máxima 1500. El aire la frena (`ROCE_AIRE`, 0,35 por segundo en horizontal).
+- Pica devolviendo el 80 % de la velocidad vertical (`PIQUE_REBOTE`) y pierde un 5 % de la horizontal en cada pique (`PIQUE_ROCE`). Por debajo de 55 px/s vertical (`PIQUE_MINIMO`) deja de picar y rueda, frenando 0,75 por segundo (`RUEDA_ROCE`). Todo cambia con el clima: con lluvia pica menos pero patina, con nieve se clava. El barro de la cancha gastada la frena más.
+- Contra los costados de la pantalla rebota con el 60 % de la velocidad.
+- Medición (PC contra PC, 6 partidos): antes la pelota quedaba casi quieta hasta 1 s seguido y salían 6 goles por partido; ahora como mucho 0,2 s, y unos 7,7 goles. Soltada sola con el mismo empuje, pica 12 veces y rueda unos 7 s (antes 6 piques y 3,5 s).
 - Física en subpasos para que a mucha velocidad no atraviese nada.
 
 ## Remate de fuego (poder)
@@ -64,15 +68,17 @@ Clásicos cargados: Boca–River (Superclásico), Racing–Independiente (de Ave
 
 ## Sonido de la tribuna
 
-Los sonidos de la hinchada son WAV en `assets/sonidos/`, generados por `tools/generar_sonidos.py` (numpy y scipy; muchas voces sintetizadas con formantes de vocales, bombo y reverberación). Si se cambia el script, se vuelve a correr y se reimporta el proyecto. `murmullo.wav` y `canto.wav` tienen el loop activado en su `.import`.
+La hinchada local canta temas grabados de su club: `assets/sonidos/hinchadas/<id del club>/` con 4 archivos `.ogg` (también sirven `.wav` o `.mp3`), de hasta 75 segundos cada uno, cortados de un enganchado o de una grabación de cancha. Hay de Boca, River, Racing e Independiente; los clubes sin carpeta usan `hinchadas/generico/` (un canto de hinchada de 30 segundos que se repite, con sus respiros y silencios). Para sumar un club alcanza con crear su carpeta.
 
-- **Murmullo** (siempre de fondo): sube de volumen y un poco de tono con la *tensión*, que es la pelota cerca de la línea de un arco, abajo y yendo hacia él.
-- **Cántico con bombo** (loop de 16 tiempos de 0,38 s, el compás de la tribuna dibujada): baja mientras hay peligro, se apaga con un gol del visitante y suena más fuerte en el festejo.
-- **"Uhhh":** cuando hubo peligro de verdad (tensión > 0,75) y se diluye sin gol, o cuando la pelota pega fuerte en el palo. Como mucho uno cada 4 segundos.
-- **Gol del local:** explosión de "¡GOOOL!". **Gol del visitante:** lamento y silbatina.
-- **Silbatina:** cuando el visitante toca la pelota cerca del arco local (la misma que le baja el poder).
-- **Cantos grabados por club:** si existe `assets/sonidos/hinchadas/<id del club>/` con archivos `.ogg`, `.wav` o `.mp3`, la hinchada local canta esos temas en vez del cántico sintetizado, al azar y uno detrás del otro; el primero arranca por la mitad. Mientras hay peligro bajan menos que el sintetizado (la gente sigue cantando). Cada club lleva 4 temas de hasta 75 segundos (unos 1,7 MB, OGG mono de 32 kHz), cortados de un enganchado por las pausas entre tema y tema. Por ahora Boca y River (el de River es una grabación continua de cancha, cortado en los cambios de canto). Para sumar otro club alcanza con crear su carpeta.
-- Todo suena más fuerte con más público y un poco más en los clásicos. Con el sonido apagado en Opciones no suena nada.
+- Los temas van al azar, uno detrás del otro, con un respiro de 2 a 5 segundos entre uno y otro; el primero arranca por la mitad, como si ya vinieran cantando.
+- Bajan un poco mientras hay peligro, casi se apagan con un gol del visitante y suben en el festejo. Más fuerte con más público y un poco más en los clásicos.
+- **Silencios:**
+  - Con la pelota a punto de entrar, la tribuna contiene la respiración: se calla de golpe hasta que la jugada se diluye o es gol.
+  - Cada 25 a 45 segundos de juego se queda callada de 4 a 8 segundos y después arranca otro tema. Un gol corta el silencio.
+  - En un final apretado (últimos 10 segundos con uno o ningún gol de diferencia, o gol de oro) no canta nadie.
+- Volumen por separado, en Opciones y en la pausa: **Hinchada** (los cantos) y **Efectos** (patadas, piques, palo, silbato, gol, poder). Cada uno va de 0 (apagado) a 10; el 8 (`VOLUMEN_NORMAL`) es como se mezcló el juego, 9 y 10 suenan más fuerte. Cada paso multiplica la amplitud al cuadrado (`Partida.volumen`), así los pasos se oyen parejos.
+- En la pausa la hinchada sigue cantando, para escuchar cómo queda; al subir o bajar los efectos suena una patada de prueba.
+- Los guardados viejos con el sonido apagado arrancan con los dos volúmenes en 0.
 
 ## Logros
 
@@ -98,6 +104,26 @@ Quince desafíos (`LOGROS` en `autoload/partida.gd`) que se ven en la vitrina, s
 
 Los que salen de la vitrina (títulos y clásicos) también se dan al cargar un guardado viejo.
 
+## Recibimiento
+- Antes del pitazo inicial, la hinchada local recibe al equipo: 5,5 s (`REC_DURA`), u 8 s en un clásico (`REC_DURA_CLASICO`). No hay pelota en la cancha y arriba a la izquierda aparece el cartel "RECIBIMIENTO".
+- Caen papelitos con los colores del club y blanco (360, o 650 en un clásico, menos si la cancha no está llena). Siguen cayendo un rato después del pitazo.
+- Sobre cada bandeja se despliegan trapos con rayas de los colores del club: algo más de la mitad lleva el escudo en el medio (si el club tiene escudo en `assets/escudos`) y el resto va liso, sin nombres. Flamean, y al terminar se enrollan. En un clásico, una bandera gigante con el escudo tapa la bandeja de abajo. Siempre van detrás de los tirantes.
+- Hay bengalas cada 0,6 a 1,2 s (más seguido en un clásico) y la hinchada salta y canta como en un festejo.
+- Cualquier botón (menos Esc, que pausa) lo saltea, pasados 0,4 s. Después sale el cartel de inicio ("¡A JUGAR!" o el nombre del clásico) con el pitazo.
+
+## Repetición del gol
+- Durante el juego se graba cada paso de física (pelota, rastro de fuego y cuerpo de cada jugador) de los últimos 2,5 s (`REPE_ANTES`), y se sigue grabando 0,5 s después del gol (`REPE_DESPUES`).
+- Tras 1,8 s de festejo en vivo (`REPE_ESPERA`), la jugada se vuelve a dibujar a media velocidad (`REPE_VELOCIDAD`), interpolando entre cuadros. Arriba a la izquierda aparece el cartel "REPETICIÓN" y abajo, una franja de cine.
+- Cualquier botón (menos Esc, que pausa) la saltea, pasados 0,4 s. Después sigue el saque, o el final si el gol terminó el partido.
+- La grabación se borra en cada saque: nunca mezcla dos jugadas.
+
+## Estadísticas del partido
+En la pantalla final, arriba del resultado, un cuadro como el de la tele compara a los dos equipos:
+- **Remates:** patadas, cabezazos o remates de fuego hacia el arco rival, a menos de 640 px de él (`REMATE_ZONA`). Un cabezazo cuenta una sola vez aunque toque la pelota varios pasos seguidos.
+- **Remates al arco:** los que terminan en gol, o los que el rival toca a menos de 220 px de su arco y por debajo del travesaño (`ATAJADA_ZONA`: atajada o despeje en la línea). Un gol de rebote del que la tocó último cuenta como remate y como remate al arco; un gol en contra, no.
+- **Juego en campo rival:** el porcentaje del tiempo de juego con la pelota en la mitad que ataca cada uno.
+- **Gol más rápido:** el gol que llegó más rápido desde un saque, con el equipo que lo hizo.
+
 ## Saque
 - Al arrancar, la pelota cae en el medio. Después de un gol, cae delante del que lo recibió, en su mitad.
 - Durante 0,9 s (`SAQUE_SIN_PATEAR`) nadie puede patear: solo moverse y cabecear. Evita los goles directos desde el saque.
@@ -109,7 +135,7 @@ Los que salen de la vitrina (títulos y clásicos) también se dan al cargar un 
 | Amistoso / partido rápido | vale por defecto | termina, o tiempo extra si se eligió "Empate: NO" |
 | Copa Argentina | no existe | **tiempo extra** 30 s (`Partida.TIEMPO_EXTRA`) y después **gol de oro** |
 
-- Duración: 60, 90 o 120 s (menú o ajustes). El reloj se pone rojo en los últimos 10 s y muestra "+" en el tiempo extra y "ORO" en el gol de oro.
+- Duración: 30, 60, 90 o 120 s (menú o ajustes). El valor por defecto es 60 s; los guardados de antes de la opción de 30 s conservan la duración que tenían. El reloj se pone rojo en los últimos 10 s y muestra "+" en el tiempo extra y "ORO" en el gol de oro.
 - **Gol límite** (amistosos): sin límite, o gana el primero en llegar a 3, 5, 7 o 10.
 
 ## Clima y horario
@@ -132,14 +158,20 @@ Con lluvia o tormenta la cancha se embarra a medida que pasa el partido: el barr
 - **Modo arquero:** si el rival llega antes a la pelota en su mitad, o la pelota viene rápido hacia su arco, vuelve a pararse delante de su arco (más seguido cuanto más difícil). Si la pelota viene alta hacia el arco y está cerca, salta a cabecearla.
 - Salta cuando la pelota viene alta y cerca, patea cuando la tiene adelante, salta para tapar remates de fuego y usa el poder cuando tiene la pelota a tiro.
 - En las dificultades bajas comete errores (se queda quieto, se ubica mal).
-- Dificultad: Fácil 0,2 · Normal 0,5 · Difícil 0,8 · Crack 1,0. En la liga sube un poco con cada fecha; en la copa, con cada ronda y si el rival es de una división más alta.
+- Dificultad: Fácil 0,2 · Normal 0,5 · Difícil 0,8 · Crack 1,0. En la liga sube un poco con cada fecha (+0,006) y en la copa con cada ronda (+0,03).
+- **Nivel de cada club** (`"nivel"` en `data/equipos.json`, de 1 a 5 estrellas dentro de su división; 3 si falta). Se ve en la elección de equipo, en el próximo partido del torneo y en la pantalla final. En la Liga y la Copa la dificultad elegida es la de un rival de 3 estrellas de tu división: cada estrella de más o de menos suma o resta 0,06 (`DIFICULTAD_ESTRELLA`) y cada división de diferencia 0,08 (`DIFICULTAD_DIVISION`). En Normal: Boca o River 0,62, Huracán 0,50, Sarmiento 0,38. En los partidos sueltos la dificultad es pareja.
 - En la Liga y la Copa la dificultad se elige al empezar el torneo (después de elegir el equipo) y queda fija hasta terminarlo: cambiarla en Opciones solo afecta a los partidos sueltos. Cada título guarda la dificultad en que se ganó y la vitrina la muestra.
 
 ## Liga
 - Todos contra todos a una rueda (método del círculo). Con número impar de equipos, uno queda libre cada fecha.
 - Victoria 3 puntos, empate 1. Orden: puntos, diferencia de gol, goles a favor.
-- Los partidos que no juega el jugador se simulan: goles con distribución de Poisson según la "fuerza" del equipo (división más alta = más fuerte, más algo de azar).
+- Los partidos que no juega el jugador se simulan: goles con distribución de Poisson según la "fuerza" del equipo: la división (1,0 por división), el nivel (0,25 por estrella, `FUERZA_ESTRELLA`) y algo de azar.
+- Medido en 400 ligas simuladas de 30 equipos: un equipo de 5★ salió campeón el 53 % de las veces, uno de 4★ el 33 %, uno de 3★ el 12 %, uno de 2★ el 2 % y uno de 1★ casi nunca. Cada uno de los 5★ (Boca, River, Racing, Estudiantes) ganó alrededor del 14 %. En la copa, por ser eliminación directa, hay más sorpresas.
 - El que termina primero es campeón y suma un título.
+
+## Al terminar un partido de torneo
+- En liga y copa, la pantalla final ofrece **SIGUIENTE PARTIDO** (arranca directo el de la fecha o ronda que sigue, y muestra contra quién y si es de local o de visitante), **VER TABLA** (o **VER CRUCES** en la copa) y **MENÚ PRINCIPAL**.
+- Si no hay próximo partido (quedás libre la fecha que sigue, te eliminaron o el torneo terminó), solo aparecen VER TABLA o VER CRUCES y MENÚ PRINCIPAL. Desde la tabla se simula la fecha libre o se ve cómo sigue la copa.
 
 ## Copa Argentina
 - Participantes elegidos por el jugador (su equipo siempre está). Cantidad: 64, o la potencia de 2 más grande que entra en los equipos visibles (16 en la versión 1 con solo la Liga Profesional).

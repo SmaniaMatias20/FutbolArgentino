@@ -127,9 +127,11 @@ func _ficha(pos: Vector2, quien: String) -> Dictionary:
 	t.size = Vector2(150, 150)
 	p.add_child(t)
 	p.add_child(Estilo.etiqueta(quien, 15, Vector2(166, 8), Vector2(156, 22), Estilo.CELESTE))
+	var s := Estilo.etiqueta("", 14, Vector2(166, 30), Vector2(156, 18), Estilo.ORO)   # nivel del club
+	p.add_child(s)
 	var e := Escudo.new()
-	e.position = Vector2(214, 34)
-	e.size = Vector2(60, 60)
+	e.position = Vector2(219, 50)
+	e.size = Vector2(50, 50)
 	p.add_child(e)
 	var n := Estilo.etiqueta("", 16, Vector2(162, 98), Vector2(164, 44), Color.WHITE)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -137,7 +139,7 @@ func _ficha(pos: Vector2, quien: String) -> Dictionary:
 	var d := Estilo.etiqueta("", 12, Vector2(162, 140), Vector2(164, 22), Estilo.ORO)
 	d.clip_text = true
 	p.add_child(d)
-	return {panel = p, tex = t, escudo = e, nombre = n, division = d}
+	return {panel = p, tex = t, escudo = e, nombre = n, division = d, estrellas = s}
 
 func _llenar(f: Dictionary, v: Variant):
 	if v == null:
@@ -145,12 +147,14 @@ func _llenar(f: Dictionary, v: Variant):
 		f.escudo.equipo = {}
 		f.nombre.text = "?"
 		f.division.text = ""
+		f.estrellas.text = ""
 	else:
 		var e := Partida.equipo(v)
 		f.tex.texture = Partida.foto_de(e)
 		f.escudo.equipo = e
 		f.nombre.text = e.nombre
 		f.division.text = Partida.divisiones[v.x].nombre
+		f.estrellas.text = Partida.estrellas(v)
 	f.escudo.queue_redraw()
 
 # ---------------------------------------------------------------- pantalla

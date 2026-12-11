@@ -1,5 +1,5 @@
 {
- "_comentario": "Equipos de AFA, temporada 2026. Colores aproximados: c1 = principal (camiseta), c2 = secundario. Se pueden editar. Si existe assets/escudos/<id>.png (128x128), se usa en lugar del escudo genérico. \"kit\" elige el jugador dibujado: assets/jugadores/<kit>.png (los equipos con los mismos colores comparten jugador). \"visible\": false oculta la división del juego (los datos quedan guardados); para activarla, ponerla en true.",
+ "_comentario": "Equipos de AFA, temporada 2026. Colores aproximados: c1 = principal (camiseta), c2 = secundario. Se pueden editar. Si existe assets/escudos/<id>.png (128x128), se usa en lugar del escudo genérico. \"kit\" elige el jugador dibujado: assets/jugadores/<kit>.png (los equipos con los mismos colores comparten jugador). \"visible\": false oculta la división del juego (los datos quedan guardados); para activarla, ponerla en true. \"nivel\" (1 a 5 estrellas, dentro de su división) define qué tan bien juega la PC con ese equipo en Liga y Copa y pesa en los resultados simulados.",
  "divisiones": [
   {
    "nombre": "Liga Profesional",
@@ -9,210 +9,240 @@
      "nombre": "Aldosivi",
      "c1": "#1f8a3c",
      "c2": "#f2c418",
-     "kit": "verde_amarillo"
+     "kit": "verde_amarillo",
+     "nivel": 1
     },
     {
      "id": "argentinos_juniors",
      "nombre": "Argentinos Juniors",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 4
     },
     {
      "id": "atletico_tucuman",
      "nombre": "Atlético Tucumán",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 2
     },
     {
      "id": "banfield",
      "nombre": "Banfield",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 2
     },
     {
      "id": "barracas_central",
      "nombre": "Barracas Central",
      "c1": "#f4f4f4",
      "c2": "#d21f2b",
-     "kit": "blanco_rojo"
+     "kit": "blanco_rojo",
+     "nivel": 3
     },
     {
      "id": "belgrano",
      "nombre": "Belgrano",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "boca_juniors",
      "nombre": "Boca Juniors",
      "c1": "#1d3f8f",
      "c2": "#f2c418",
-     "kit": "azul_amarillo"
+     "kit": "azul_amarillo",
+     "nivel": 5
     },
     {
      "id": "central_cordoba_sde",
      "nombre": "Central Córdoba (SdE)",
      "c1": "#1b1b1b",
      "c2": "#f4f4f4",
-     "kit": "negro_blanco"
+     "kit": "negro_blanco",
+     "nivel": 2
     },
     {
      "id": "defensa_y_justicia",
      "nombre": "Defensa y Justicia",
      "c1": "#f2c418",
      "c2": "#1f8a3c",
-     "kit": "amarillo_verde"
+     "kit": "amarillo_verde",
+     "nivel": 3
     },
     {
      "id": "deportivo_riestra",
      "nombre": "Deportivo Riestra",
      "c1": "#1b1b1b",
      "c2": "#f4f4f4",
-     "kit": "negro_blanco"
+     "kit": "negro_blanco",
+     "nivel": 2
     },
     {
      "id": "estudiantes_de_la_plata",
      "nombre": "Estudiantes de La Plata",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 5
     },
     {
      "id": "estudiantes_de_rio_cuarto",
      "nombre": "Estudiantes de Río Cuarto",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 1
     },
     {
      "id": "gimnasia_de_mendoza",
      "nombre": "Gimnasia de Mendoza",
      "c1": "#f4f4f4",
      "c2": "#1b1b1b",
-     "kit": "blanco_negro"
+     "kit": "blanco_negro",
+     "nivel": 1
     },
     {
      "id": "gimnasia_de_la_plata",
      "nombre": "Gimnasia de La Plata",
      "c1": "#f4f4f4",
      "c2": "#1d3f8f",
-     "kit": "blanco_azul"
+     "kit": "blanco_azul",
+     "nivel": 3
     },
     {
      "id": "huracan",
      "nombre": "Huracán",
      "c1": "#f4f4f4",
      "c2": "#d21f2b",
-     "kit": "blanco_rojo"
+     "kit": "blanco_rojo",
+     "nivel": 3
     },
     {
      "id": "independiente",
      "nombre": "Independiente",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 4
     },
     {
      "id": "independiente_rivadavia",
      "nombre": "Independiente Rivadavia",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 2
     },
     {
      "id": "instituto",
      "nombre": "Instituto",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "lanus",
      "nombre": "Lanús",
      "c1": "#7a1530",
      "c2": "#f4f4f4",
-     "kit": "granate_blanco"
+     "kit": "granate_blanco",
+     "nivel": 4
     },
     {
      "id": "newell_s_old_boys",
      "nombre": "Newell's Old Boys",
      "c1": "#d21f2b",
      "c2": "#1b1b1b",
-     "kit": "rojo_negro"
+     "kit": "rojo_negro",
+     "nivel": 3
     },
     {
      "id": "platense",
      "nombre": "Platense",
      "c1": "#6b3e1f",
      "c2": "#f4f4f4",
-     "kit": "marron_blanco"
+     "kit": "marron_blanco",
+     "nivel": 3
     },
     {
      "id": "racing_club",
      "nombre": "Racing Club",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 5
     },
     {
      "id": "river_plate",
      "nombre": "River Plate",
      "c1": "#f4f4f4",
      "c2": "#d21f2b",
-     "kit": "blanco_rojo"
+     "kit": "blanco_rojo",
+     "nivel": 5
     },
     {
      "id": "rosario_central",
      "nombre": "Rosario Central",
      "c1": "#1d3f8f",
      "c2": "#f2c418",
-     "kit": "azul_amarillo"
+     "kit": "azul_amarillo",
+     "nivel": 4
     },
     {
      "id": "san_lorenzo",
      "nombre": "San Lorenzo",
      "c1": "#1d3f8f",
      "c2": "#d21f2b",
-     "kit": "azul_rojo"
+     "kit": "azul_rojo",
+     "nivel": 4
     },
     {
      "id": "sarmiento",
      "nombre": "Sarmiento",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 1
     },
     {
      "id": "talleres",
      "nombre": "Talleres",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 4
     },
     {
      "id": "tigre",
      "nombre": "Tigre",
      "c1": "#1d3f8f",
      "c2": "#d21f2b",
-     "kit": "azul_rojo"
+     "kit": "azul_rojo",
+     "nivel": 3
     },
     {
      "id": "union",
      "nombre": "Unión",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "velez_sarsfield",
      "nombre": "Vélez Sarsfield",
      "c1": "#f4f4f4",
      "c2": "#1d3f8f",
-     "kit": "blanco_azul"
+     "kit": "blanco_azul",
+     "nivel": 4
     }
    ],
    "visible": true
@@ -225,252 +255,288 @@
      "nombre": "Acassuso",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "all_boys",
      "nombre": "All Boys",
      "c1": "#f4f4f4",
      "c2": "#1b1b1b",
-     "kit": "blanco_negro"
+     "kit": "blanco_negro",
+     "nivel": 4
     },
     {
      "id": "almirante_brown",
      "nombre": "Almirante Brown",
      "c1": "#f2c418",
      "c2": "#1b1b1b",
-     "kit": "amarillo_negro"
+     "kit": "amarillo_negro",
+     "nivel": 3
     },
     {
      "id": "central_norte",
      "nombre": "Central Norte",
      "c1": "#1b1b1b",
      "c2": "#f4f4f4",
-     "kit": "negro_blanco"
+     "kit": "negro_blanco",
+     "nivel": 2
     },
     {
      "id": "chaco_for_ever",
      "nombre": "Chaco For Ever",
      "c1": "#1b1b1b",
      "c2": "#f4f4f4",
-     "kit": "negro_blanco"
+     "kit": "negro_blanco",
+     "nivel": 3
     },
     {
      "id": "ciudad_de_bolivar",
      "nombre": "Ciudad de Bolívar",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 2
     },
     {
      "id": "colon",
      "nombre": "Colón",
      "c1": "#d21f2b",
      "c2": "#1b1b1b",
-     "kit": "rojo_negro"
+     "kit": "rojo_negro",
+     "nivel": 5
     },
     {
      "id": "defensores_de_belgrano",
      "nombre": "Defensores de Belgrano",
      "c1": "#d21f2b",
      "c2": "#1b1b1b",
-     "kit": "rojo_negro"
+     "kit": "rojo_negro",
+     "nivel": 3
     },
     {
      "id": "deportivo_madryn",
      "nombre": "Deportivo Madryn",
      "c1": "#1b1b1b",
      "c2": "#f2c418",
-     "kit": "amarillo_negro"
+     "kit": "amarillo_negro",
+     "nivel": 3
     },
     {
      "id": "deportivo_moron",
      "nombre": "Deportivo Morón",
      "c1": "#f4f4f4",
      "c2": "#d21f2b",
-     "kit": "blanco_rojo"
+     "kit": "blanco_rojo",
+     "nivel": 3
     },
     {
      "id": "estudiantes_de_caseros",
      "nombre": "Estudiantes de Caseros",
      "c1": "#f4f4f4",
      "c2": "#1b1b1b",
-     "kit": "blanco_negro"
+     "kit": "blanco_negro",
+     "nivel": 2
     },
     {
      "id": "ferro_carril_oeste",
      "nombre": "Ferro Carril Oeste",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 4
     },
     {
      "id": "godoy_cruz",
      "nombre": "Godoy Cruz",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 5
     },
     {
      "id": "los_andes",
      "nombre": "Los Andes",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "atletico_mitre_sde",
      "nombre": "Atlético Mitre (SdE)",
      "c1": "#f2c418",
      "c2": "#1b1b1b",
-     "kit": "amarillo_negro"
+     "kit": "amarillo_negro",
+     "nivel": 3
     },
     {
      "id": "racing_de_cordoba",
      "nombre": "Racing de Córdoba",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "san_miguel",
      "nombre": "San Miguel",
      "c1": "#1f8a3c",
      "c2": "#f2c418",
-     "kit": "verde_amarillo"
+     "kit": "verde_amarillo",
+     "nivel": 3
     },
     {
      "id": "san_telmo",
      "nombre": "San Telmo",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 2
     },
     {
      "id": "agropecuario",
      "nombre": "Agropecuario",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "almagro",
      "nombre": "Almagro",
      "c1": "#1d3f8f",
      "c2": "#1b1b1b",
-     "kit": "azul_negro"
+     "kit": "azul_negro",
+     "nivel": 3
     },
     {
      "id": "atlanta",
      "nombre": "Atlanta",
      "c1": "#1d3f8f",
      "c2": "#f2c418",
-     "kit": "azul_amarillo"
+     "kit": "azul_amarillo",
+     "nivel": 4
     },
     {
      "id": "atletico_de_rafaela",
      "nombre": "Atlético de Rafaela",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "chacarita_juniors",
      "nombre": "Chacarita Juniors",
      "c1": "#d21f2b",
      "c2": "#1b1b1b",
-     "kit": "rojo_negro"
+     "kit": "rojo_negro",
+     "nivel": 4
     },
     {
      "id": "colegiales",
      "nombre": "Colegiales",
      "c1": "#1d3f8f",
      "c2": "#d21f2b",
-     "kit": "azul_rojo"
+     "kit": "azul_rojo",
+     "nivel": 2
     },
     {
      "id": "deportivo_maipu",
      "nombre": "Deportivo Maipú",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 2
     },
     {
      "id": "gimnasia_de_jujuy",
      "nombre": "Gimnasia de Jujuy",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 4
     },
     {
      "id": "gimnasia_y_tiro",
      "nombre": "Gimnasia y Tiro",
      "c1": "#f4f4f4",
      "c2": "#74acdf",
-     "kit": "blanco_celeste"
+     "kit": "blanco_celeste",
+     "nivel": 3
     },
     {
      "id": "guemes_sde",
      "nombre": "Güemes (SdE)",
      "c1": "#1d3f8f",
      "c2": "#74acdf",
-     "kit": "azul_celeste"
+     "kit": "azul_celeste",
+     "nivel": 2
     },
     {
      "id": "midland",
      "nombre": "Midland",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 3
     },
     {
      "id": "nueva_chicago",
      "nombre": "Nueva Chicago",
      "c1": "#1f8a3c",
      "c2": "#1b1b1b",
-     "kit": "verde_negro"
+     "kit": "verde_negro",
+     "nivel": 4
     },
     {
      "id": "patronato",
      "nombre": "Patronato",
      "c1": "#d21f2b",
      "c2": "#1b1b1b",
-     "kit": "rojo_negro"
+     "kit": "rojo_negro",
+     "nivel": 4
     },
     {
      "id": "quilmes",
      "nombre": "Quilmes",
      "c1": "#f4f4f4",
      "c2": "#1d3f8f",
-     "kit": "blanco_azul"
+     "kit": "blanco_azul",
+     "nivel": 4
     },
     {
      "id": "san_martin_de_san_juan",
      "nombre": "San Martín de San Juan",
      "c1": "#1f8a3c",
      "c2": "#1b1b1b",
-     "kit": "verde_negro"
+     "kit": "verde_negro",
+     "nivel": 4
     },
     {
      "id": "san_martin_de_tucuman",
      "nombre": "San Martín de Tucumán",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 5
     },
     {
      "id": "temperley",
      "nombre": "Temperley",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 4
     },
     {
      "id": "tristan_suarez",
      "nombre": "Tristán Suárez",
      "c1": "#d21f2b",
      "c2": "#74acdf",
-     "kit": "rojo_celeste"
+     "kit": "rojo_celeste",
+     "nivel": 2
     }
    ],
    "visible": false
@@ -483,154 +549,176 @@
      "nombre": "Argentino de Merlo",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 2
     },
     {
      "id": "argentino_de_quilmes",
      "nombre": "Argentino de Quilmes",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "arsenal_de_sarandi",
      "nombre": "Arsenal de Sarandí",
      "c1": "#74acdf",
      "c2": "#d21f2b",
-     "kit": "celeste_rojo"
+     "kit": "celeste_rojo",
+     "nivel": 5
     },
     {
      "id": "brown_de_adrogue",
      "nombre": "Brown de Adrogué",
      "c1": "#f2c418",
      "c2": "#1d3f8f",
-     "kit": "amarillo_azul"
+     "kit": "amarillo_azul",
+     "nivel": 4
     },
     {
      "id": "camioneros",
      "nombre": "Camioneros",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "comunicaciones",
      "nombre": "Comunicaciones",
      "c1": "#f2c418",
      "c2": "#1b1b1b",
-     "kit": "amarillo_negro"
+     "kit": "amarillo_negro",
+     "nivel": 4
     },
     {
      "id": "defensores_unidos",
      "nombre": "Defensores Unidos",
      "c1": "#1f8a3c",
      "c2": "#1b1b1b",
-     "kit": "verde_negro"
+     "kit": "verde_negro",
+     "nivel": 3
     },
     {
      "id": "deportivo_laferrere",
      "nombre": "Deportivo Laferrere",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "deportivo_armenio",
      "nombre": "Deportivo Armenio",
      "c1": "#d21f2b",
      "c2": "#1d3f8f",
-     "kit": "rojo_azul"
+     "kit": "rojo_azul",
+     "nivel": 4
     },
     {
      "id": "deportivo_merlo",
      "nombre": "Deportivo Merlo",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "dock_sud",
      "nombre": "Dock Sud",
      "c1": "#1d3f8f",
      "c2": "#d21f2b",
-     "kit": "azul_rojo"
+     "kit": "azul_rojo",
+     "nivel": 3
     },
     {
      "id": "excursionistas",
      "nombre": "Excursionistas",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "flandria",
      "nombre": "Flandria",
      "c1": "#1f8a3c",
      "c2": "#f2c418",
-     "kit": "verde_amarillo"
+     "kit": "verde_amarillo",
+     "nivel": 3
     },
     {
      "id": "ituzaingo",
      "nombre": "Ituzaingó",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "liniers",
      "nombre": "Liniers",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 2
     },
     {
      "id": "real_pilar",
      "nombre": "Real Pilar",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 2
     },
     {
      "id": "san_martin_de_burzaco",
      "nombre": "San Martín de Burzaco",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "sportivo_italiano",
      "nombre": "Sportivo Italiano",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 3
     },
     {
      "id": "talleres_de_remedios_de_escalada",
      "nombre": "Talleres de Remedios de Escalada",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "uai_urquiza",
      "nombre": "UAI Urquiza",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 3
     },
     {
      "id": "villa_dalmine",
      "nombre": "Villa Dálmine",
      "c1": "#6a2c91",
      "c2": "#f4f4f4",
-     "kit": "violeta_blanco"
+     "kit": "violeta_blanco",
+     "nivel": 4
     },
     {
      "id": "villa_san_carlos",
      "nombre": "Villa San Carlos",
      "c1": "#74acdf",
      "c2": "#1b1b1b",
-     "kit": "celeste_negro"
+     "kit": "celeste_negro",
+     "nivel": 3
     }
    ],
    "visible": false
@@ -643,196 +731,224 @@
      "nombre": "Argentino de Rosario",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 3
     },
     {
      "id": "berazategui",
      "nombre": "Berazategui",
      "c1": "#f07a1a",
      "c2": "#1d3f8f",
-     "kit": "naranja_azul"
+     "kit": "naranja_azul",
+     "nivel": 3
     },
     {
      "id": "centro_espanol",
      "nombre": "Centro Español",
      "c1": "#d21f2b",
      "c2": "#f2c418",
-     "kit": "rojo_amarillo"
+     "kit": "rojo_amarillo",
+     "nivel": 3
     },
     {
      "id": "cambaceres",
      "nombre": "Cambaceres",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "deportivo_paraguayo",
      "nombre": "Deportivo Paraguayo",
      "c1": "#d21f2b",
      "c2": "#1d3f8f",
-     "kit": "rojo_azul"
+     "kit": "rojo_azul",
+     "nivel": 3
     },
     {
      "id": "estrella_del_sur",
      "nombre": "Estrella del Sur",
      "c1": "#1d3f8f",
      "c2": "#f2c418",
-     "kit": "azul_amarillo"
+     "kit": "azul_amarillo",
+     "nivel": 3
     },
     {
      "id": "j_j_urquiza",
      "nombre": "J. J. Urquiza",
      "c1": "#d21f2b",
      "c2": "#1f8a3c",
-     "kit": "rojo_verde"
+     "kit": "rojo_verde",
+     "nivel": 3
     },
     {
      "id": "juventud_unida",
      "nombre": "Juventud Unida",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 3
     },
     {
      "id": "l_n_alem",
      "nombre": "L. N. Alem",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "lugano",
      "nombre": "Lugano",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "mercedes",
      "nombre": "Mercedes",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "puerto_nuevo",
      "nombre": "Puerto Nuevo",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 2
     },
     {
      "id": "sacachispas",
      "nombre": "Sacachispas",
      "c1": "#6a2c91",
      "c2": "#f4f4f4",
-     "kit": "violeta_blanco"
+     "kit": "violeta_blanco",
+     "nivel": 4
     },
     {
      "id": "victoriano_arenas",
      "nombre": "Victoriano Arenas",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "atlas",
      "nombre": "Atlas",
      "c1": "#6b3e1f",
      "c2": "#f4f4f4",
-     "kit": "marron_blanco"
+     "kit": "marron_blanco",
+     "nivel": 2
     },
     {
      "id": "canuelas",
      "nombre": "Cañuelas",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "central_ballester",
      "nombre": "Central Ballester",
      "c1": "#1f8a3c",
      "c2": "#d21f2b",
-     "kit": "verde_rojo"
+     "kit": "verde_rojo",
+     "nivel": 3
     },
     {
      "id": "central_cordoba_de_rosario",
      "nombre": "Central Córdoba de Rosario",
      "c1": "#1d3f8f",
      "c2": "#d21f2b",
-     "kit": "azul_rojo"
+     "kit": "azul_rojo",
+     "nivel": 3
     },
     {
      "id": "claypole",
      "nombre": "Claypole",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 4
     },
     {
      "id": "deportivo_espanol",
      "nombre": "Deportivo Español",
      "c1": "#d21f2b",
      "c2": "#f2c418",
-     "kit": "rojo_amarillo"
+     "kit": "rojo_amarillo",
+     "nivel": 4
     },
     {
      "id": "el_porvenir",
      "nombre": "El Porvenir",
      "c1": "#1b1b1b",
      "c2": "#f4f4f4",
-     "kit": "negro_blanco"
+     "kit": "negro_blanco",
+     "nivel": 3
     },
     {
      "id": "fenix",
      "nombre": "Fénix",
      "c1": "#1d3f8f",
      "c2": "#d21f2b",
-     "kit": "azul_rojo"
+     "kit": "azul_rojo",
+     "nivel": 4
     },
     {
      "id": "lamadrid",
      "nombre": "Lamadrid",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 4
     },
     {
      "id": "leones_de_rosario",
      "nombre": "Leones de Rosario",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "lujan",
      "nombre": "Luján",
      "c1": "#f4f4f4",
      "c2": "#1f8a3c",
-     "kit": "blanco_verde"
+     "kit": "blanco_verde",
+     "nivel": 2
     },
     {
      "id": "muniz",
      "nombre": "Muñiz",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "sportivo_barracas",
      "nombre": "Sportivo Barracas",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "yupanqui",
      "nombre": "Yupanqui",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     }
    ],
    "visible": false
@@ -845,119 +961,136 @@
      "nombre": "Náutico Hacoaj",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 4
     },
     {
      "id": "estrella_de_berisso",
      "nombre": "Estrella de Berisso",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 4
     },
     {
      "id": "provincial_de_lobos",
      "nombre": "Provincial de Lobos",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "atletico_pilar",
      "nombre": "Atlético Pilar",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 4
     },
     {
      "id": "defensores_de_glew",
      "nombre": "Defensores de Glew",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 3
     },
     {
      "id": "sat",
      "nombre": "SAT",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "juventud_de_bernal",
      "nombre": "Juventud de Bernal",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "deportivo_metalurgico",
      "nombre": "Deportivo Metalúrgico",
      "c1": "#1d3f8f",
      "c2": "#f2c418",
-     "kit": "azul_amarillo"
+     "kit": "azul_amarillo",
+     "nivel": 3
     },
     {
      "id": "control_orientado",
      "nombre": "Control Orientado",
      "c1": "#1b1b1b",
      "c2": "#f4f4f4",
-     "kit": "negro_blanco"
+     "kit": "negro_blanco",
+     "nivel": 3
     },
     {
      "id": "everton_la_plata",
      "nombre": "Everton (La Plata)",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 3
     },
     {
      "id": "las_mandarinas",
      "nombre": "Las Mandarinas",
      "c1": "#f07a1a",
      "c2": "#1f8a3c",
-     "kit": "naranja_verde"
+     "kit": "naranja_verde",
+     "nivel": 3
     },
     {
      "id": "belgrano_zarate",
      "nombre": "Belgrano (Zárate)",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 3
     },
     {
      "id": "alumni_los_hornos",
      "nombre": "Alumni (Los Hornos)",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 3
     },
     {
      "id": "barrancas_fc",
      "nombre": "Barrancas FC",
      "c1": "#1d3f8f",
      "c2": "#f4f4f4",
-     "kit": "azul_blanco"
+     "kit": "azul_blanco",
+     "nivel": 3
     },
     {
      "id": "buenos_aires_city",
      "nombre": "Buenos Aires City",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
-     "kit": "celeste_blanco"
+     "kit": "celeste_blanco",
+     "nivel": 2
     },
     {
      "id": "ezeiza_fc",
      "nombre": "Ezeiza FC",
      "c1": "#1f8a3c",
      "c2": "#f4f4f4",
-     "kit": "verde_blanco"
+     "kit": "verde_blanco",
+     "nivel": 2
     },
     {
      "id": "uribelarrea_fc",
      "nombre": "Uribelarrea FC",
      "c1": "#d21f2b",
      "c2": "#f4f4f4",
-     "kit": "rojo_blanco"
+     "kit": "rojo_blanco",
+     "nivel": 2
     }
    ],
    "visible": false

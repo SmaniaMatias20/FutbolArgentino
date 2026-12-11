@@ -87,6 +87,6 @@ Todo se puede hacer con teclado (flechas, Enter, Esc), con mouse o tocando. Cada
 
 ## Pantallas más altas que 16:9
 El proyecto se diseñó en 1152×648, pero usa stretch `expand` y la ventana arranca en 1152×820. Si sobra alto:
-- **Partido:** `extra` (`partido.gd`) es el alto que sobra. Todo lo del juego (cancha, arcos, jugadores, pelota, tribuna) se dibuja corrido `extra` hacia abajo con `desplazo`, así que arriba se ve más tribuna y cielo. El marcador queda arriba, los botones táctiles abajo (y sus toques se corrigen en `_input`), y los carteles de gol, pausa y fin quedan centrados.
+- **Partido:** `extra` (`partido.gd`) es el alto que sobra. Todo lo del juego (cancha, arcos, jugadores, pelota, tribuna) se dibuja corrido `extra` hacia abajo con `desplazo`, así que arriba se ve más tribuna y cielo. El marcador queda arriba, los botones táctiles abajo (y sus toques se corrigen en `_input`), y los carteles de gol, pausa y fin quedan centrados. El techo donde rebota la pelota es el borde de arriba de la ventana (`BR - extra`), no el del área de 648.
 - **Menús y demás pantallas:** `Partida._centrar_pantalla()` corre el lienzo para centrar lo armado en 1152×648, con franjas oscuras (el color de fondo del proyecto) arriba y abajo.
 - En una pantalla 16:9 (o en pantalla completa en un monitor 16:9) `extra` es 0 y todo se ve como antes.

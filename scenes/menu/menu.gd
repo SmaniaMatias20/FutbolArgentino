@@ -2,9 +2,9 @@ extends Control
 ## Menú principal: modos de juego y opciones. Teclado (↑ ↓ Enter, Esc vuelve), mouse o dedo.
 
 const PRINCIPAL := ["cpu", "versus", "liga", "copa", "vitrina", "opciones", "salir"]
-const OPCIONES := ["dificultad", "tiempo", "sonido", "pantalla", "controles", "volver"]
+const OPCIONES := ["dificultad", "tiempo", "hinchada", "efectos", "pantalla", "controles", "volver"]
 const ICONOS := {continuar = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", vitrina = "♛", opciones = "≡", salir = "✕",
-	dificultad = "≡", tiempo = "◷", sonido = "♪", pantalla = "□", controles = "✚", volver = "◀"}
+	dificultad = "≡", tiempo = "◷", hinchada = "♫", efectos = "♪", pantalla = "□", controles = "✚", volver = "◀"}
 const ANCHO := 440.0
 const ALTO := 44.0
 const PASO := 48.0
@@ -66,7 +66,8 @@ func _textos() -> Dictionary:
 		opciones = "OPCIONES", salir = "SALIR",
 		dificultad = "DIFICULTAD: ◀ %s ▶" % Partida.DIFICULTADES[Partida.opciones.dificultad][0],
 		tiempo = "TIEMPO: ◀ %d SEG ▶" % Partida.duracion(),
-		sonido = "SONIDO: ◀ %s ▶" % ("SÍ" if Partida.opciones.get("sonido", true) else "NO"),
+		hinchada = "HINCHADA: ◀ %s ▶" % Partida.texto_volumen("hinchada"),
+		efectos = "EFECTOS: ◀ %s ▶" % Partida.texto_volumen("efectos"),
 		pantalla = "PANTALLA: ◀ %s ▶" % ("COMPLETA" if Partida.opciones.get("pantalla_completa", false) else "VENTANA"),
 		controles = "CONTROLES", volver = "VOLVER"}
 
@@ -148,8 +149,8 @@ func _activar(d: int):
 		"tiempo":
 			Partida.opciones.tiempo = wrapi(Partida.opciones.tiempo + d, 0, Partida.TIEMPOS.size())
 			Partida.guardar(); _pintar()
-		"sonido":
-			Partida.opciones.sonido = not Partida.opciones.get("sonido", true)
+		"hinchada", "efectos":
+			Partida.cambiar_volumen(items[elegido], d)
 			Partida.guardar(); _pintar()
 		"pantalla":
 			Partida.opciones.pantalla_completa = not Partida.opciones.get("pantalla_completa", false)

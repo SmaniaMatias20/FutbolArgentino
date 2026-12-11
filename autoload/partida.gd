@@ -36,10 +36,31 @@ var estadio := 0
 
 const DIFICULTADES := [["FÁCIL", 0.2], ["NORMAL", 0.5], ["DIFÍCIL", 0.8], ["CRACK", 1.0]]
 const COLORES_DIFICULTAD := ["5cc46a", "5fb6ff", "ff9a3c", "ff4d4d"]
-const TIEMPOS := [60, 90, 120]
+const TIEMPOS := [30, 60, 90, 120]
 ## Tiempo extra si terminan empatados (no en la liga); si siguen empatados, gol de oro.
 const TIEMPO_EXTRA := 30
-var opciones := {dificultad = 1, tiempo = 0, sonido = true}
+var opciones := {dificultad = 1, tiempo = 1, tiempos_v = 2, vol_hinchada = VOLUMEN_NORMAL, vol_efectos = VOLUMEN_NORMAL}
+
+## Volúmenes de 0 (apagado) a VOLUMEN_MAX, por separado para la hinchada y para los efectos
+## (patadas, piques, silbato, gol...). VOLUMEN_NORMAL es el volumen con que se mezcló el juego;
+## más arriba suena más fuerte que eso.
+const VOLUMEN_MAX := 10
+const VOLUMEN_NORMAL := 8
+
+## Factor de volumen (amplitud) de "hinchada" o "efectos": 1.0 en VOLUMEN_NORMAL. Va al cuadrado
+## para que cada paso se oiga parecido (el oído es logarítmico).
+func volumen(cual: String) -> float:
+	var n := clampi(int(opciones.get("vol_" + cual, VOLUMEN_NORMAL)), 0, VOLUMEN_MAX)
+	return pow(float(n) / VOLUMEN_NORMAL, 2.0)
+
+## Barrita para los menús: ■■■■■■■■□□, o APAGADO.
+func texto_volumen(cual: String) -> String:
+	var n := clampi(int(opciones.get("vol_" + cual, VOLUMEN_NORMAL)), 0, VOLUMEN_MAX)
+	return "APAGADO" if n == 0 else "■".repeat(n) + "□".repeat(VOLUMEN_MAX - n)
+
+func cambiar_volumen(cual: String, d: int):
+	var n := int(opciones.get("vol_" + cual, VOLUMEN_NORMAL))
+	opciones["vol_" + cual] = clampi(n + d, 0, VOLUMEN_MAX)
 
 const ARCHIVO := "user://futbol_argentino.cfg"
 const MENU := "res://scenes/menu/menu.tscn"
@@ -188,14 +209,33 @@ func todos_los_equipos() -> Array:
 			out.append(Vector2i(d, i))
 	return out
 
-func dificultad() -> float:
+## Nivel del club: 1 a 5 estrellas dentro de su división ("nivel" en data/equipos.json; 3 si falta).
+func nivel(v: Vector2i) -> int:
+	return clampi(int(equipo(v).get("nivel", 3)), 1, 5)
+
+func estrellas(v: Vector2i) -> String:
+	var n := nivel(v)
+	return "★".repeat(n) + "☆".repeat(5 - n)
+
+## Cuánto aprieta la PC por cada estrella arriba o abajo de 3 y por cada división de diferencia.
+const DIFICULTAD_ESTRELLA := 0.06
+const DIFICULTAD_DIVISION := 0.08
+
+## Qué tan bien juega la PC con el equipo `v` (0..1). En Liga y Copa depende del rival:
+## la dificultad elegida es la de un equipo de 3 estrellas de tu división; los de más estrellas
+## o de divisiones más altas juegan mejor. Sin `v` (o fuera de un torneo), la dificultad pareja.
+func dificultad(v := Vector2i(-1, -1)) -> float:
 	var base: float = DIFICULTADES[dificultad_torneo() if en_torneo() else opciones.dificultad][1]
-	if modo == Modo.COPA and not torneo.is_empty():
-		# rivales de divisiones más altas juegan mejor, y cada ronda aprieta un poco más
-		return clampf(base + (equipo_j.x - equipo_r.x) * 0.06 + torneo.ronda * 0.03, 0.1, 1.0)
-	if modo == Modo.LIGA and not torneo.is_empty():
-		return clampf(base + torneo.fecha * 0.006, 0.1, 1.0)
-	return base
+	if not en_torneo():
+		return base
+	if v.x < 0:
+		v = equipo_r
+	base += (nivel(v) - 3) * DIFICULTAD_ESTRELLA + (equipo_j.x - v.x) * DIFICULTAD_DIVISION
+	if modo == Modo.COPA:
+		base += torneo.ronda * 0.03   # cada ronda aprieta un poco más
+	else:
+		base += torneo.fecha * 0.006
+	return clampf(base, 0.08, 1.0)
 
 ## Dificultad (índice en DIFICULTADES) del torneo en curso: se elige al empezarlo y queda fija.
 func dificultad_torneo() -> int:
@@ -522,8 +562,13 @@ func ronda_nombre() -> String:
 	var ronda: int = RONDAS_COPA.size() - int(round(log(torneo.cruces.size() * 2.0) / log(2.0)))
 	return "Copa Argentina · " + RONDAS_COPA[clampi(ronda, 0, RONDAS_COPA.size() - 1)]
 
+## Peso de cada estrella en los partidos simulados (una división de diferencia pesa 1.0).
+## Con 0.25, en una liga de 30 cada equipo de 5 estrellas sale campeón ~13 % de las veces,
+## uno de 4 ~5 %, uno de 3 ~1 % y los de 1 o 2 casi nunca, pero puede pasar.
+const FUERZA_ESTRELLA := 0.25
+
 func _fuerza(v: Vector2i) -> float:
-	return 5.0 - v.x + randf_range(-1.2, 1.2)
+	return 5.0 - v.x + (nivel(v) - 3) * FUERZA_ESTRELLA + randf_range(-1.2, 1.2)
 
 func _goles(media: float) -> int:   # Poisson
 	var n := 0
@@ -680,6 +725,14 @@ func cargar():
 	var o = c.get_value("opciones", "valores", {})
 	for k in o:
 		opciones[k] = o[k]
+	if opciones.has("sonido"):   # guardado viejo: un solo SÍ/NO para todo el sonido
+		if not opciones.sonido and not o.has("vol_hinchada"):
+			opciones.vol_hinchada = 0
+			opciones.vol_efectos = 0
+		opciones.erase("sonido")
+	if int(o.get("tiempos_v", 1)) < 2:   # guardado viejo, sin la opción de 30 s: el índice corre uno
+		opciones.tiempo = clampi(int(o.get("tiempo", 0)) + 1, 0, TIEMPOS.size() - 1)
+		opciones.tiempos_v = 2
 	titulos = c.get_value("progreso", "titulos", {})
 	vitrina = c.get_value("progreso", "vitrina", [])
 	if vitrina.is_empty():

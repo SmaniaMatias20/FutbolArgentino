@@ -16,11 +16,17 @@ Juego de cabezones 1 contra 1 (estilo *Head Ball*) hecho en **Godot 4.6**, con e
 | Torneo de liga | Elegís tu equipo, que juega su división todos contra todos (Liga Profesional: 29 fechas), cada club de local en su estadio y con su hinchada. El resto de los partidos se simula. Tabla con PJ, G, E, P, DG y puntos. |
 | Copa Argentina | Elegís los participantes (16 en esta versión, 64 con todas las divisiones activas) y se juega a eliminación directa. |
 
-En la liga y la copa, después del equipo elegís la **dificultad del torneo** (y la duración de los partidos); queda fija hasta terminarlo. El torneo en curso se guarda: aparece **Continuar** en el menú.
+En la liga y la copa, después del equipo elegís la **dificultad del torneo** (y la duración de los partidos); queda fija hasta terminarlo. Cada club tiene un **nivel de 1 a 5 estrellas**: los rivales fuertes juegan mejor que los chicos, y en los partidos simulados los grandes salen campeones más seguido, pero no siempre. El torneo en curso se guarda: aparece **Continuar** en el menú.
 
 **Vitrina:** dos solapas. En **Trofeos** queda cada Copa Argentina y cada Liga Profesional que ganás, con el escudo y el nombre del equipo que usaste, la dificultad y la fecha, y una plaqueta por cada clásico ganado. En **Logros** están los 15 desafíos (ganar 10 a 0, salir campeón invicto, ganarle a Boca en la Bombonera…), con medalla dorada los conseguidos.
 
-**Hinchada que se escucha:** murmullo que sube cuando hay peligro de gol, cántico con bombo, "uhhh" en las que se erran, explosión con el gol del local y silbatina al visitante. Los sonidos se generan con `tools/generar_sonidos.py`.
+**Recibimiento:** antes de cada partido la hinchada local recibe al equipo con papelitos, trapos, bengalas y cantos (trapos con el escudo del club; en los clásicos, bandera gigante). Se puede saltear.
+
+**Estadísticas:** al final del partido, remates, remates al arco, juego en campo rival y el gol más rápido de cada equipo.
+
+**Repetición del gol:** después de cada gol se repiten los últimos segundos de la jugada en cámara lenta, como en la tele (cualquier botón la saltea).
+
+**Hinchada que se escucha:** la hinchada local canta temas grabados de su club (por ahora Boca, River, Racing e Independiente; el resto, un canto genérico), con silencios de tensión cuando la pelota está por entrar, respiros cada tanto y silencio nervioso en los finales apretados.
 
 ## Reglas
 - **Empates:** valen en la liga, los amistosos y los partidos rápidos. En la Copa (mata-mata) hay **tiempo extra** de 30 s y, si siguen iguales, **gol de oro**. En los amistosos se puede elegir "Empate: NO".
@@ -52,7 +58,7 @@ En celular aparecen botones táctiles; tocar el marcador pausa. Los menús se ma
 ```
 autoload/partida.gd         estado global: modos, equipos, ajustes, liga, copa, guardado
 data/equipos.json           133 equipos 2026 por división (nombre, colores, kit, visible)
-scenes/menu/                menú principal (modos y opciones: dificultad, duración, sonido, pantalla completa, controles)
+scenes/menu/                menú principal (modos y opciones: dificultad, duración, volumen de hinchada y de efectos, pantalla completa, controles)
 scenes/select/              selección: equipo, equipo rival y previa (estadio, clima y reglas)
 scenes/torneo/torneo.gd     tabla de la liga / cruces de la copa y próximo partido
 scenes/torneo/armar_copa.gd elegir los participantes de la Copa Argentina
@@ -64,11 +70,11 @@ assets/fondos/menu.png      fondo de los menús
 assets/trofeos/             copa_argentina.png y liga_profesional.png (vitrina y pantalla de campeón)
 assets/arco/, assets/pelota/ arco (red atrás y palo adelante) y pelota
 assets/cancha/              cancha en perspectiva
-assets/escudos/             (opcional) escudos propios: <id>.png de 128×128
+assets/escudos/             escudos caricatura de los 30 clubes de la Liga Profesional: <id>.png de 256×256
 tools/                      procesar hojas de jugadores y prueba de torneos sin pantalla
 ```
 
 ## Créditos
 - Fondos de selección y tipografía DejaVu Sans: de *Combate Argentino*.
 - Jugadores, arco y pelota: dibujados a pedido para el juego.
-- Escudos: genéricos con los colores e iniciales de cada club (no son los escudos oficiales, que son marcas de cada club).
+- Escudos: los 30 clubes de la Liga Profesional usan escudos caricatura basados en los reales (son marcas de cada club); el resto, genéricos con los colores e iniciales.
