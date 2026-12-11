@@ -61,7 +61,7 @@ Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el c�
 
 ## Marcador y logo de la transmisión
 - `assets/hud/marcador.png`: el marcador vacío (2085×338). Se dibuja arriba al centro con 720 px de ancho; encima van los escudos, nombres, goles y reloj. Las posiciones de cada hueco, en píxeles de la imagen, están en `MARC_ESCUDO`, `MARC_NOMBRE`, `MARC_GOLES`, `MARC_RELOJ` y `MARC_CENTRO_Y` (`partido.gd`). Las barras de poder van justo debajo. Si se borra la imagen, se usa el marcador simple dibujado por código.
-- `assets/hud/transmision.png`: el logo de la transmisión, arriba a la derecha (150 px de ancho).
+- `assets/hud/transmision.png` y `transmision2.png`: logos de la transmisión; en cada partido sale uno al azar, arriba a la derecha (150 px de ancho). Para sumar otro, agregarlo a la lista en `_ready()` de `partido.gd`.
 
 ## Frases, publicidad y sonidos
 En `partido.gd`: `FRASES_GOL` (cartel al hacer un gol), `PUBLICIDAD` (carteles que pasan) y `_armar_sonidos()` (efectos sintetizados).

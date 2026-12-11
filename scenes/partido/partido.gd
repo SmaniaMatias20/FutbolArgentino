@@ -86,11 +86,15 @@ var reproductor: Array = []
 func _ready():
 	randomize()
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
-	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cartel", "res://assets/cancha/cartel.png"], ["tex_marcador", "res://assets/hud/marcador.png"], ["tex_transmision", "res://assets/hud/transmision.png"]]:
+	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cartel", "res://assets/cancha/cartel.png"], ["tex_marcador", "res://assets/hud/marcador.png"]]:
 		if ResourceLoader.exists(par[1]):
 			set(par[0], load(par[1]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_elegir_cancha()
+	# logo de la transmisión: uno al azar entre los que haya
+	var logos := ["res://assets/hud/transmision.png", "res://assets/hud/transmision2.png"].filter(func(x): return ResourceLoader.exists(x))
+	if not logos.is_empty():
+		tex_transmision = load(logos.pick_random())
 	_elegir_tribuna()
 	if tex_cancha:
 		var esc := W / tex_cancha.get_width()
