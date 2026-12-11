@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/torneo/armar_copa.gd" id="1"]
+
+[node name="armar_copa" type="Control"]
+offset_right = 1152.0
+offset_bottom = 648.0
+script = ExtResource("1")

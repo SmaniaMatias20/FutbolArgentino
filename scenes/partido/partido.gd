@@ -1,0 +1,1015 @@
+extends Node2D
+## El partido: cabezones 1 contra 1 estilo "Head Ball".
+## Física hecha a mano (círculos contra círculos y segmentos) para que se sienta igual en PC, web y celular.
+## Todo se dibuja por código en _draw(); la interfaz (pausa, fin) va en una CanvasLayer.
+
+const W := 1152.0
+const H := 648.0
+const SUELO := 560.0            # donde pisan los botines y pica la pelota
+const ARCO_ANCHO := 84.0        # profundidad del arco
+const TRAVESANO := 368.0        # altura (y) del travesaño
+const GRAVEDAD := 1900.0        # para los jugadores
+const GRAV_PELOTA := 1050.0     # la pelota flota un poco más
+const R := 40.0                 # radio de la cabeza
+const BR := 17.0                # radio de la pelota
+const BOTIN_R := 15.0
+const VEL_CAMINAR := 340.0
+const VEL_SALTO := 760.0
+const FUERZA_PATADA := 980.0
+const DURACION_PATADA := 0.22
+const CARGA_PODER := 0.07       # por segundo
+const CARGA_TOQUE := 0.06       # por cada toque de pelota
+
+const FRASES_GOL := ["¡GOOOOOL!", "¡GOLAZO!", "¡ADENTRO, PAPÁ!", "¡LA PUSO EN EL ÁNGULO!", "¡TOMÁ MATE!", "¡DE MARADONA!", "¡PARA EL FONDO DE LA RED!"]
+const PUBLICIDAD := ["FÚTBOL ARGENTINO", "DULCE DE LECHE", "YERBA MATE", "ALFAJORES", "CHORIPÁN", "FERNET", "¡VAMOS!"]
+
+var jugadores: Array = []       # dos diccionarios (ver _nuevo_jugador)
+var pelota := {}
+var estado := "previa"          # previa, juego, gol, fin, pausa
+var estado_t := 0.0
+var tiempo := 60.0
+var gol_de_oro := false
+var tiempo_extra := false
+
+# clima: 0 despejado, 1 lluvia, 2 nieve, 3 viento, 4 tormenta · horario: 0 noche, 1 día, 2 atardecer
+var clima := 0
+var horario := 0
+var viento := 0.0          # aceleración horizontal sobre la pelota
+var gotas: Array = []      # partículas de lluvia o nieve
+var relampago := 0.0
+
+# gráficos opcionales: si no están, se dibuja por código
+var tex_red: Texture2D
+var tex_palo: Texture2D
+var tex_pelota: Texture2D
+var desplazo := Vector2.ZERO
+var cartel := ""
+var cartel_sub := ""
+var cartel_t := 0.0
+var t := 0.0                    # reloj general para animaciones
+var sacudida := 0.0
+var festejo := 0.0              # la tribuna salta más después de un gol
+
+var est: Dictionary
+var fondo: Texture2D
+var fuente: Font
+var publico: Array = []         # [pos, color, fase]
+var rastro: Array = []          # posiciones de la pelota de fuego
+
+var ui: CanvasLayer
+var panel_fin: Control
+var botones_fin: Array = []
+var acciones_fin: Array = []
+var elegido_fin := 0
+var panel_pausa: Control
+
+# táctil
+var tactil := false
+var toques := {}                # índice de dedo -> nombre de botón
+const BOTONES_TACTILES := {izq = Vector2(80, 590), der = Vector2(200, 590), patada = Vector2(950, 590), salto = Vector2(1072, 590), poder = Vector2(1072, 470)}
+
+# sonido
+var sonidos := {}
+var reproductor: Array = []
+
+# ---------------------------------------------------------------- arranque
+
+func _ready():
+	randomize()
+	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"]]:
+		if ResourceLoader.exists(par[1]):
+			set(par[0], load(par[1]))
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	Partida.preparar_ajustes()
+	clima = Partida.clima_partido
+	horario = Partida.horario_partido
+	for arg in OS.get_cmdline_user_args():   # para probar: -- --clima=4 --horario=1
+		if arg.begins_with("--clima="): clima = int(arg.split("=")[1])
+		if arg.begins_with("--horario="): horario = int(arg.split("=")[1])
+	_armar_clima()
+	est = Partida.ESTADIOS[Partida.estadio].duplicate()
+	var cols := Partida.colores_estadio()
+	est.c1 = cols[0]
+	est.c2 = cols[1]
+	if est.fondo != "":
+		fondo = load(est.fondo)
+	tiempo = Partida.duracion()
+	tactil = DisplayServer.is_touchscreen_available()
+	var cpu := Partida.modo != Partida.Modo.VERSUS
+	jugadores = [_nuevo_jugador(Partida.jugador, 1, false, Partida.equipo_j), _nuevo_jugador(Partida.rival, -1, cpu, Partida.equipo_r)]
+	# si las camisetas se parecen mucho, el visitante usa la alternativa (su color secundario)
+	var a: Color = jugadores[0].color
+	var b: Color = jugadores[1].color
+	if Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.35:
+		jugadores[1].color = jugadores[1].color2
+		jugadores[1].color2 = b
+		if Vector3(a.r - jugadores[1].color.r, a.g - jugadores[1].color.g, a.b - jugadores[1].color.b).length() < 0.35:
+			jugadores[1].color = Color("2b2b2b")
+	if "--demo" in OS.get_cmdline_user_args():   # CPU contra CPU, para probar el equilibrio
+		jugadores[0].cpu = true
+	_armar_publico()
+	_armar_sonidos()
+	ui = CanvasLayer.new()
+	add_child(ui)
+	_saque()
+	var sub: String = Partida.nombre_estadio()
+	if en_torneo():
+		sub = Partida.ronda_nombre()
+	_mostrar_cartel("¡A JUGAR!", sub, 2.0)
+	_sonar("silbato")
+
+func en_torneo() -> bool:
+	return Partida.modo in [Partida.Modo.LIGA, Partida.Modo.COPA] and not Partida.torneo.is_empty()
+
+func _nuevo_jugador(indice: int, lado: int, cpu: bool, eq: Vector2i) -> Dictionary:
+	var equipo := Partida.equipo(eq)
+	var tex := Partida.retrato(indice)
+	return {
+		indice = indice, nombre = Partida.JUGADORES[indice][1], tex = tex,
+		lado = lado,            # 1 = arranca a la izquierda y ataca el arco derecho
+		cpu = cpu, pos = Vector2(), vel = Vector2(), en_piso = true,
+		sprite = _cargar_sprite(equipo.get("kit", "")), paso = 0.0,
+		patada_t = -1.0, pego = false, goles = 0, poder = 0.0, poder_listo = false,
+		mareado = 0.0, ant = {}, ia = {objetivo = 0.0, pensar = 0.0, saltar = false, patear = false},
+		color = Color(equipo.c1), color2 = Color(equipo.c2), equipo = equipo,
+	}
+
+## Jugador dibujado del equipo (assets/jugadores/<kit>.png): tira de 21 cuadros de 150×150,
+## con el centro de la cabeza en (75, 52,5). Cuadros: 0-7 correr, 8-14 salto, 15-20 patada.
+const CUADRO := 150.0
+const CABEZA := Vector2(75, 52.5)
+static var _sprites := {}
+
+func _cargar_sprite(kit: String) -> Texture2D:
+	if kit == "":
+		return null
+	if not _sprites.has(kit):
+		var ruta := "res://assets/jugadores/%s.png" % kit
+		_sprites[kit] = load(ruta) if ResourceLoader.exists(ruta) else null
+	return _sprites[kit]
+
+func _cuadro(j: Dictionary) -> int:
+	if j.patada_t >= 0.0:
+		var f: float = j.patada_t / (DURACION_PATADA * 1.6)
+		return [16, 17, 17, 18, 19][clampi(int(f * 5), 0, 4)]
+	if estado == "gol" and pelota.get("ultimo", -1) == jugadores.find(j):
+		return 11   # festejo: salta con la boca abierta
+	if not j.en_piso:
+		return 10 if j.vel.y < -250 else (11 if j.vel.y < 250 else 12)
+	if absf(j.vel.x) > 40:
+		return 1 + int(j.paso / 26.0) % 6
+	return 0
+
+func _saque():
+	jugadores[0].pos = Vector2(300, _alto_piso())
+	jugadores[1].pos = Vector2(W - 300, _alto_piso())
+	for j in jugadores:
+		j.vel = Vector2.ZERO
+		j.patada_t = -1.0
+		j.mareado = 0.0
+	pelota = {pos = Vector2(W / 2, 170), vel = Vector2(randf_range(-40, 40), 0), giro = 0.0, fuego = false, ultimo = -1}
+	rastro.clear()
+
+func _alto_piso() -> float:
+	return SUELO - BOTIN_R * 2 - R + 6
+
+# ---------------------------------------------------------------- bucle
+
+func _physics_process(dt: float):
+	t += dt
+	cartel_t = maxf(0.0, cartel_t - dt)
+	sacudida = maxf(0.0, sacudida - dt * 2.5)
+	festejo = maxf(0.0, festejo - dt * 0.4)
+	if estado == "pausa" or estado == "fin":
+		queue_redraw()
+		return
+	estado_t += dt
+	_mover_clima(dt)
+	match estado:
+		"previa":
+			_mover_jugadores(dt, false)
+			if estado_t > 1.6:
+				estado = "juego"
+		"juego":
+			if not gol_de_oro:
+				tiempo -= dt
+				if tiempo <= 0.0:
+					tiempo = 0.0
+					var empate: bool = jugadores[0].goles == jugadores[1].goles
+					var vale := Partida.empate_permitido()   # liga y amistosos: el empate vale
+					if empate and not vale and not tiempo_extra:
+						tiempo_extra = true
+						tiempo = Partida.TIEMPO_EXTRA
+						_mostrar_cartel("¡TIEMPO EXTRA!", "%d segundos más" % Partida.TIEMPO_EXTRA, 2.2)
+						_sonar("silbato")
+						_saque()
+						estado = "previa"
+						estado_t = 0.0
+					elif empate and not vale:
+						gol_de_oro = true
+						_mostrar_cartel("¡GOL DE ORO!", "El próximo gol gana", 2.0)
+						_sonar("silbato")
+					else:
+						_terminar()
+						return
+			_mover_jugadores(dt, true)
+			_mover_pelota(dt)
+		"gol":
+			_mover_jugadores(dt, false)
+			_mover_pelota(dt)
+			if estado_t > 2.2:
+				var limite := Partida.goles_limite()
+				if gol_de_oro or (limite > 0 and maxi(jugadores[0].goles, jugadores[1].goles) >= limite):
+					_terminar()
+				else:
+					_saque()
+					estado = "previa"
+					estado_t = 0.6
+	queue_redraw()
+
+# ---------------------------------------------------------------- jugadores
+
+func _mover_jugadores(dt: float, control: bool):
+	for k in 2:
+		var j: Dictionary = jugadores[k]
+		var ctl := {izq = false, der = false, salto = false, patada = false, poder = false}
+		if control and j.mareado <= 0.0:
+			ctl = _ia(j, jugadores[1 - k], dt) if j.cpu else _leer_controles(k)
+		j.mareado = maxf(0.0, j.mareado - dt)
+		var ant: Dictionary = j.ant
+		var dir := int(ctl.der) - int(ctl.izq)
+		var agarre := 5.0 if clima in [1, 4] else 14.0       # en la lluvia los botines patinan
+		var vel_max := VEL_CAMINAR * (0.82 if clima == 2 else 1.0)   # en la nieve cuesta correr
+		j.paso += absf(j.vel.x) * dt
+		j.vel.x = lerpf(j.vel.x, dir * vel_max, minf(1.0, dt * (agarre if j.en_piso else 7.0)))
+		if ctl.salto and not ant.get("salto", false) and j.en_piso:
+			j.vel.y = -VEL_SALTO
+			j.en_piso = false
+		if ctl.patada and not ant.get("patada", false) and j.patada_t < 0.0:
+			j.patada_t = 0.0
+			j.pego = false
+		if ctl.poder and not ant.get("poder", false) and j.poder >= 1.0 and not j.poder_listo:
+			j.poder_listo = true
+			_sonar("poder")
+		j.ant = ctl
+		if j.patada_t >= 0.0:
+			j.patada_t += dt
+			if j.patada_t > DURACION_PATADA * 1.6:
+				j.patada_t = -1.0
+		if estado == "juego" and Partida.poder_activo():
+			j.poder = minf(1.0, j.poder + CARGA_PODER * dt)
+		j.vel.y += GRAVEDAD * dt
+		j.pos += j.vel * dt
+		_limitar_jugador(j)
+	_choque_jugadores()
+
+func _limitar_jugador(j: Dictionary):
+	var piso := _alto_piso()
+	if j.pos.y >= piso:
+		j.pos.y = piso
+		j.vel.y = 0.0
+		j.en_piso = true
+	j.pos.x = clampf(j.pos.x, R, W - R)
+	# los arcos: por arriba del travesaño no se entra; por abajo, la cabeza choca con el travesaño
+	for lado in [-1, 1]:
+		var adentro: bool = j.pos.x < ARCO_ANCHO + R if lado == -1 else j.pos.x > W - ARCO_ANCHO - R
+		if not adentro:
+			continue
+		var borde := ARCO_ANCHO + R if lado == -1 else W - ARCO_ANCHO - R
+		if j.pos.y - R < TRAVESANO + 6:
+			if j.pos.y < TRAVESANO:          # arriba del travesaño: no se mete en el arco
+				j.pos.x = borde
+			else:                            # abajo: se golpea la cabeza
+				j.pos.y = TRAVESANO + 6 + R
+				j.vel.y = maxf(j.vel.y, 0.0)
+
+func _choque_jugadores():
+	var a: Dictionary = jugadores[0]
+	var b: Dictionary = jugadores[1]
+	var d: Vector2 = b.pos - a.pos
+	var dist := d.length()
+	if dist < R * 2 and dist > 0.01:
+		var n := d / dist
+		var empuje := (R * 2 - dist) / 2
+		a.pos -= n * empuje
+		b.pos += n * empuje
+		# si uno cae encima del otro, queda parado sobre su cabeza
+		if n.y > 0.6 and a.vel.y > 0:
+			a.vel.y = 0; a.en_piso = true
+		elif n.y < -0.6 and b.vel.y > 0:
+			b.vel.y = 0; b.en_piso = true
+
+func _botin(j: Dictionary) -> Vector2:
+	# el botín cuelga debajo de la cabeza y, al patear, gira hacia adelante y arriba
+	var ang: float = 0.0
+	if j.patada_t >= 0.0:
+		var f: float = clampf(j.patada_t / DURACION_PATADA, 0.0, 1.0)
+		ang = sin(f * PI * 0.5) * deg_to_rad(115) if j.patada_t <= DURACION_PATADA else deg_to_rad(115) * (1.0 - (j.patada_t - DURACION_PATADA) / (DURACION_PATADA * 0.6))
+	var base := Vector2(j.lado * 8, R + BOTIN_R - 4)
+	return j.pos + Vector2(0, 6) + (base - Vector2(0, 6)).rotated(-j.lado * ang)
+
+# ---------------------------------------------------------------- pelota
+
+func _mover_pelota(dt: float):
+	var p := pelota
+	# subpasos para que a alta velocidad no atraviese nada
+	var pasos := int(ceil(p.vel.length() * dt / (BR * 0.5))) + 1
+	var h := dt / pasos
+	for i in pasos:
+		if not p.fuego:
+			p.vel.y += GRAV_PELOTA * h
+			if p.pos.y < SUELO - BR - 4:
+				p.vel.x += viento * h
+		p.pos += p.vel * h
+		_pelota_bordes(p)
+		_pelota_arcos(p)
+		for k in 2:
+			_pelota_jugador(p, k)
+		if estado == "juego":
+			_revisar_gol(p)
+	p.vel = p.vel.limit_length(1500.0)
+	p.giro += p.vel.x * dt / BR
+	if p.fuego:
+		rastro.push_front(p.pos)
+		if rastro.size() > 14:
+			rastro.pop_back()
+	elif not rastro.is_empty():
+		rastro.pop_back()
+
+func _pelota_bordes(p: Dictionary):
+	if p.pos.y > SUELO - BR:
+		p.pos.y = SUELO - BR
+		if p.fuego:
+			p.fuego = false
+		if absf(p.vel.y) > 90:
+			if absf(p.vel.y) > 260: _sonar("pique", 0.4)
+			p.vel.y = -p.vel.y * [0.68, 0.55, 0.42, 0.68, 0.55][clima]
+		else:
+			p.vel.y = 0.0
+		p.vel.x *= [0.9, 0.975, 0.8, 0.9, 0.975][clima]   # con lluvia patina, con nieve se frena
+	if p.pos.y < BR:
+		p.pos.y = BR
+		p.vel.y = absf(p.vel.y) * 0.6
+		p.fuego = false
+	if p.pos.x < BR:
+		p.pos.x = BR; p.vel.x = absf(p.vel.x) * 0.35; p.fuego = false
+	elif p.pos.x > W - BR:
+		p.pos.x = W - BR; p.vel.x = -absf(p.vel.x) * 0.35; p.fuego = false
+
+func _pelota_arcos(p: Dictionary):
+	# travesaños: segmentos con grosor que van del fondo de la red hasta el palo
+	for seg in [[Vector2(0, TRAVESANO), Vector2(ARCO_ANCHO + 4, TRAVESANO)], [Vector2(W - ARCO_ANCHO - 4, TRAVESANO), Vector2(W, TRAVESANO)]]:
+		var cerca := Geometry2D.get_closest_point_to_segment(p.pos, seg[0], seg[1])
+		var d: Vector2 = p.pos - cerca
+		var dist := d.length()
+		if dist < BR + 5 and dist > 0.001:
+			var n := d / dist
+			p.pos = cerca + n * (BR + 5)
+			var vn: float = p.vel.dot(n)
+			if vn < 0:
+				p.vel -= 1.65 * vn * n
+				if absf(vn) > 300:
+					_sonar("palo")
+					sacudida = 0.3
+			p.fuego = false
+
+func _pelota_jugador(p: Dictionary, k: int):
+	var j: Dictionary = jugadores[k]
+	# el botín, si está pateando, le da con toda
+	var b := _botin(j)
+	var db: Vector2 = p.pos - b
+	if db.length() < BR + BOTIN_R + 4:
+		if j.patada_t >= 0.0 and j.patada_t <= DURACION_PATADA * 1.1 and not j.pego:
+			j.pego = true
+			_patear(p, j, k)
+			return
+		if db.length() < BR + BOTIN_R:
+			_rebote(p, b, BR + BOTIN_R, j.vel, 0.45, k)
+	var dh: Vector2 = p.pos - j.pos
+	if dh.length() < BR + R:
+		if p.fuego and p.ultimo != k:   # la pelota de fuego atropella y sigue
+			j.mareado = 1.3
+			j.vel = Vector2(signf(p.vel.x) * 260, -380)
+			j.en_piso = false
+			_sonar("palo")
+			sacudida = 0.5
+			p.pos = j.pos + dh.normalized() * (BR + R + 1)
+			return
+		_rebote(p, j.pos, BR + R, j.vel, 0.72, k)
+		# cabezazo: si salta y la toca, sale con más fuerza hacia el arco contrario
+		if not j.en_piso and j.vel.y < 0 and dh.y < 0:
+			p.vel += Vector2(j.lado * 160, -120)
+
+func _rebote(p: Dictionary, centro: Vector2, distancia: float, vel_cuerpo: Vector2, rest: float, k: int):
+	var d: Vector2 = p.pos - centro
+	var n := d.normalized() if d.length() > 0.001 else Vector2.UP
+	p.pos = centro + n * distancia
+	var rel: Vector2 = p.vel - vel_cuerpo
+	var vn := rel.dot(n)
+	if vn < 0:
+		p.vel -= (1.0 + rest) * vn * n
+		p.vel += vel_cuerpo * 0.35
+		if absf(vn) > 200:
+			_sonar("toque", 0.5)
+			_tocar(k)
+	p.fuego = false if p.ultimo != k else p.fuego
+
+func _patear(p: Dictionary, j: Dictionary, k: int):
+	if j.poder_listo:
+		# remate de fuego: recto al arco rival, sin gravedad hasta que pique
+		j.poder_listo = false
+		j.poder = 0.0
+		var arco := Vector2(W - ARCO_ANCHO * 0.4 if j.lado == 1 else ARCO_ANCHO * 0.4, (TRAVESANO + SUELO) / 2 + randf_range(-30, 30))
+		p.vel = (arco - p.pos).normalized() * 1350.0
+		p.fuego = true
+		p.ultimo = k
+		sacudida = 0.6
+		_sonar("fuego")
+		_mostrar_cartel("¡REMATE DE FUEGO!", "", 0.9)
+		return
+	var altura := clampf((j.pos.y + R - p.pos.y) / 90.0, -0.3, 1.0)   # pelota alta = sale más plana
+	var dir := Vector2(j.lado, -0.62 + altura * 0.35).normalized()
+	p.vel = dir * FUERZA_PATADA + Vector2(j.vel.x * 0.4, 0)
+	p.fuego = false
+	p.ultimo = k
+	_tocar(k)
+	_sonar("patada")
+	sacudida = 0.15
+
+func _tocar(k: int):
+	pelota.ultimo = k
+	jugadores[k].poder = minf(1.0, jugadores[k].poder + CARGA_TOQUE)
+
+func _revisar_gol(p: Dictionary):
+	if p.pos.y < TRAVESANO:
+		return
+	var anota := -1
+	if p.pos.x < ARCO_ANCHO - BR:
+		anota = 1       # entró en el arco izquierdo: gol del jugador 2
+	elif p.pos.x > W - ARCO_ANCHO + BR:
+		anota = 0
+	if anota < 0:
+		return
+	var j: Dictionary = jugadores[anota]
+	j.goles += 1
+	var frase: String = "¡GOLAZO!" if p.fuego else FRASES_GOL[randi() % FRASES_GOL.size()]
+	_mostrar_cartel(frase, "Gol de " + (j.equipo.nombre if j.sprite else "%s (%s)" % [j.nombre, j.equipo.nombre]), 2.2)
+	estado = "gol"
+	estado_t = 0.0
+	festejo = 1.0
+	sacudida = 0.7
+	p.vel *= 0.3
+	p.fuego = false
+	_sonar("gol")
+
+# ---------------------------------------------------------------- controles
+
+func _tecla(codigos: Array) -> bool:
+	for c in codigos:
+		if Input.is_physical_key_pressed(c):
+			return true
+	return false
+
+func _leer_controles(k: int) -> Dictionary:
+	var versus := Partida.modo == Partida.Modo.VERSUS
+	var c := {}
+	if k == 0 and not versus:
+		c = {izq = _tecla([KEY_LEFT, KEY_A]), der = _tecla([KEY_RIGHT, KEY_D]), salto = _tecla([KEY_UP, KEY_W]),
+			patada = _tecla([KEY_SPACE, KEY_J]), poder = _tecla([KEY_E, KEY_K, KEY_X])}
+	elif k == 0:
+		c = {izq = _tecla([KEY_A]), der = _tecla([KEY_D]), salto = _tecla([KEY_W]), patada = _tecla([KEY_SPACE, KEY_F]), poder = _tecla([KEY_E, KEY_G])}
+	else:
+		c = {izq = _tecla([KEY_LEFT]), der = _tecla([KEY_RIGHT]), salto = _tecla([KEY_UP]),
+			patada = _tecla([KEY_ENTER, KEY_KP_ENTER, KEY_PERIOD, KEY_KP_0]), poder = _tecla([KEY_SHIFT, KEY_SLASH, KEY_KP_1])}
+	# joystick: el 0 es del jugador 1, el 1 del jugador 2
+	var dev := k
+	if dev in Input.get_connected_joypads():
+		var x := Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
+		c.izq = c.izq or x < -0.4 or Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_LEFT)
+		c.der = c.der or x > 0.4 or Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_RIGHT)
+		c.salto = c.salto or Input.is_joy_button_pressed(dev, JOY_BUTTON_A) or Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_UP)
+		c.patada = c.patada or Input.is_joy_button_pressed(dev, JOY_BUTTON_X) or Input.is_joy_button_pressed(dev, JOY_BUTTON_B)
+		c.poder = c.poder or Input.is_joy_button_pressed(dev, JOY_BUTTON_Y) or Input.is_joy_button_pressed(dev, JOY_BUTTON_RIGHT_SHOULDER)
+	if k == 0 and tactil:
+		for b in toques.values():
+			c[b] = true
+	return c
+
+func _input(ev: InputEvent):
+	if ev is InputEventScreenTouch:
+		tactil = true
+		if ev.pressed:
+			for nombre in BOTONES_TACTILES:
+				if ev.position.distance_to(BOTONES_TACTILES[nombre]) < 62:
+					toques[ev.index] = nombre
+		else:
+			toques.erase(ev.index)
+	elif ev is InputEventScreenDrag and toques.has(ev.index):
+		for nombre in ["izq", "der"]:
+			if ev.position.distance_to(BOTONES_TACTILES[nombre]) < 62:
+				toques[ev.index] = nombre
+
+func _unhandled_input(ev: InputEvent):
+	if estado == "fin":
+		if ev.is_action_pressed("ui_right") or ev.is_action_pressed("ui_down"):
+			_marcar_fin(elegido_fin + 1)
+		elif ev.is_action_pressed("ui_left") or ev.is_action_pressed("ui_up"):
+			_marcar_fin(elegido_fin - 1)
+		elif ev.is_action_pressed("ui_accept"):
+			acciones_fin[elegido_fin].call()
+		return
+	var pausa_toque: bool = ev is InputEventScreenTouch and ev.pressed and ev.position.y < 80 and absf(ev.position.x - W / 2) < 120
+	if ev.is_action_pressed("ui_cancel") or pausa_toque or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_START):
+		_pausar(estado != "pausa")
+
+# ---------------------------------------------------------------- IA
+
+func _ia(j: Dictionary, otro: Dictionary, dt: float) -> Dictionary:
+	var dif := Partida.dificultad()
+	var p := pelota
+	var s: float = j.lado                       # hacia dónde ataca
+	var ia: Dictionary = j.ia
+	ia.pensar -= dt
+	if ia.pensar <= 0.0:
+		ia.pensar = lerpf(0.32, 0.06, dif) * randf_range(0.7, 1.3)
+		var futuro: Vector2 = p.pos + p.vel * lerpf(0.05, 0.3, dif)
+		var propio_arco := W if s < 0 else 0.0
+		var detras: bool = (p.pos.x - j.pos.x) * s < -10    # la pelota quedó entre él y su arco
+		if detras:
+			ia.objetivo = futuro.x - s * 90
+		else:
+			ia.objetivo = futuro.x - s * lerpf(70, 42, dif)
+		# si el rival tiene la pelota cerca del arco propio, volver a cubrir
+		if absf(p.pos.x - propio_arco) < 330 and p.vel.x * s < 0:
+			ia.objetivo = lerpf(ia.objetivo, propio_arco + s * 150, 0.4)
+		ia.objetivo += randf_range(-1, 1) * (1.0 - dif) * 70
+		var dx: float = p.pos.x - j.pos.x
+		ia.saltar = absf(dx) < 130 and p.pos.y < j.pos.y - 55 and p.pos.y > j.pos.y - 260 and p.vel.y > -250 and randf() < 0.35 + dif * 0.6
+		# defender un remate de fuego saltando
+		if p.fuego and p.ultimo != jugadores.find(j) and randf() < dif * 0.7:
+			ia.saltar = true
+		var adelante := dx * s
+		ia.patear = adelante > -5 and adelante < 95 and absf(p.pos.y - (j.pos.y + R)) < 75 and randf() < 0.45 + dif * 0.5
+		ia.poder = j.poder >= 1.0 and adelante > 0 and adelante < 220 and randf() < 0.5
+	var c := {izq = false, der = false, salto = ia.saltar, patada = ia.patear, poder = ia.get("poder", false)}
+	var diff: float = ia.objetivo - j.pos.x
+	if absf(diff) > 12:
+		var lento := randf() > lerpf(0.75, 1.0, dif)   # los fáciles a veces se quedan dormidos
+		if not lento:
+			c.izq = diff < 0
+			c.der = diff > 0
+	ia.saltar = ia.saltar and not j.en_piso   # un solo pulso de salto
+	if j.patada_t >= 0.0: ia.patear = false
+	return c
+
+# ---------------------------------------------------------------- fin, pausa y carteles
+
+func _mostrar_cartel(texto: String, sub := "", dur := 1.5):
+	cartel = texto
+	cartel_sub = sub
+	cartel_t = dur
+
+func _terminar():
+	estado = "fin"
+	_sonar("silbato")
+	var g0: int = jugadores[0].goles
+	var g1: int = jugadores[1].goles
+	var gano := g0 > g1
+	var titulo := ""
+	var sub: String = "%s %d - %d %s" % [jugadores[0].equipo.nombre, g0, g1, jugadores[1].equipo.nombre]
+	acciones_fin = []
+	var textos := []
+	if Partida.modo == Partida.Modo.VERSUS:
+		titulo = "¡GANÓ %s!" % (jugadores[0].equipo.nombre if gano else jugadores[1].equipo.nombre).to_upper()
+		textos = ["REVANCHA", "CAMBIAR", "MENÚ"]
+		acciones_fin = [_reiniciar, func(): _ir(Partida.SELECCION), func(): _ir(Partida.MENU)]
+	elif en_torneo():
+		Partida.registrar_mi_resultado(g0, g1)
+		if g0 == g1:
+			titulo = "EMPATE"
+		elif Partida.modo == Partida.Modo.COPA:
+			titulo = "¡PASASTE DE RONDA!" if gano else "ELIMINADO"
+			if gano and Partida.torneo.campeon >= 0:
+				titulo = "¡CAMPEÓN DE LA COPA!"
+		else:
+			titulo = "¡GANASTE!" if gano else "PERDISTE"
+			if Partida.torneo.campeon == Partida.torneo.mio:
+				titulo = "¡CAMPEÓN DE LA LIGA!"
+		textos = ["CONTINUAR"]
+		acciones_fin = [func(): _ir(Partida.TORNEO)]
+	else:
+		titulo = "¡GANASTE!" if gano else ("EMPATE" if g0 == g1 else "PERDISTE")
+		textos = ["REVANCHA", "CAMBIAR", "MENÚ"]
+		acciones_fin = [_reiniciar, func(): _ir(Partida.SELECCION), func(): _ir(Partida.MENU)]
+	panel_fin = Control.new()
+	panel_fin.size = Vector2(W, H)
+	ui.add_child(panel_fin)
+	var oscuro := ColorRect.new()
+	oscuro.color = Color(0, 0, 0, 0.55)
+	oscuro.size = Vector2(W, H)
+	oscuro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel_fin.add_child(oscuro)
+	Estilo.cinta(panel_fin, titulo, 210, 600, 34)
+	panel_fin.add_child(Estilo.etiqueta(sub, 24, Vector2(0, 260), Vector2(W, 50)))
+	botones_fin = []
+	var ancho := 220.0
+	var x0 := W / 2 - (textos.size() * (ancho + 20) - 20) / 2
+	for i in textos.size():
+		var b := Estilo.boton(textos[i], "▶", Vector2(ancho, 48), 22)
+		b.position = Vector2(x0 + i * (ancho + 20), 350)
+		b.gui_input.connect(func(ev):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				acciones_fin[i].call())
+		b.mouse_entered.connect(func(): _marcar_fin(i))
+		panel_fin.add_child(b)
+		botones_fin.append(b)
+	_marcar_fin(0)
+
+func _marcar_fin(i: int):
+	elegido_fin = wrapi(i, 0, botones_fin.size())
+	for k in botones_fin.size():
+		Estilo.marcar(botones_fin[k], k == elegido_fin)
+
+func _pausar(si: bool):
+	if si and estado in ["juego", "previa", "gol"]:
+		set_meta("antes", estado)
+		estado = "pausa"
+		panel_pausa = Control.new()
+		panel_pausa.size = Vector2(W, H)
+		ui.add_child(panel_pausa)
+		var oscuro := ColorRect.new()
+		oscuro.color = Color(0, 0, 0, 0.5)
+		oscuro.size = Vector2(W, H)
+		panel_pausa.add_child(oscuro)
+		Estilo.cinta(panel_pausa, "PAUSA", 220, 360, 34)
+		var seguir := Estilo.boton("SEGUIR (Esc)", "▶", Vector2(280, 48))
+		seguir.position = Vector2(W / 2 - 300, 320)
+		var menu := Estilo.boton("SALIR AL MENÚ", "✕", Vector2(280, 48))
+		menu.position = Vector2(W / 2 + 20, 320)
+		Estilo.marcar(seguir, true)
+		seguir.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: _pausar(false))
+		menu.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: _ir(Partida.MENU))
+		panel_pausa.add_child(seguir)
+		panel_pausa.add_child(menu)
+	elif not si and estado == "pausa":
+		estado = get_meta("antes", "juego")
+		if panel_pausa:
+			panel_pausa.queue_free()
+			panel_pausa = null
+
+func _reiniciar():
+	_ir(Partida.PARTIDO)
+
+func _ir(escena: String):
+	if get_viewport():
+		get_viewport().set_input_as_handled()
+	get_tree().change_scene_to_file.call_deferred(escena)
+
+# ---------------------------------------------------------------- sonido (sintetizado, sin archivos)
+
+func _armar_sonidos():
+	var rate := 22050
+	var hacer := func(dur: float, f: Callable) -> AudioStreamWAV:
+		var n := int(dur * rate)
+		var datos := PackedByteArray()
+		datos.resize(n * 2)
+		for i in n:
+			var v := clampf(f.call(float(i) / rate, float(i) / n), -1.0, 1.0)
+			datos.encode_s16(i * 2, int(v * 30000))
+		var s := AudioStreamWAV.new()
+		s.format = AudioStreamWAV.FORMAT_16_BITS
+		s.mix_rate = rate
+		s.data = datos
+		return s
+	sonidos.patada = hacer.call(0.12, func(x, f): return (sin(x * TAU * lerpf(160, 50, f)) * 0.9 + randf_range(-0.3, 0.3)) * pow(1.0 - f, 2.5))
+	sonidos.toque = hacer.call(0.08, func(x, f): return sin(x * TAU * lerpf(260, 120, f)) * pow(1.0 - f, 3) * 0.7)
+	sonidos.pique = hacer.call(0.07, func(x, f): return sin(x * TAU * 90) * pow(1.0 - f, 3) * 0.6)
+	sonidos.palo = hacer.call(0.35, func(x, f): return (sin(x * TAU * 880) * 0.5 + sin(x * TAU * 1320) * 0.3) * pow(1.0 - f, 3))
+	sonidos.silbato = hacer.call(0.55, func(x, f): return sin(x * TAU * (2900 + sin(x * TAU * 32) * 180)) * 0.35 * minf(1.0, (1.0 - f) * 6) * minf(1.0, f * 30))
+	sonidos.poder = hacer.call(0.4, func(x, f): return sin(x * TAU * lerpf(300, 1200, f)) * 0.4 * (1.0 - f))
+	sonidos.fuego = hacer.call(0.5, func(x, f): return (randf_range(-1, 1) * 0.6 + sin(x * TAU * 70) * 0.4) * pow(1.0 - f, 1.5))
+	# la tribuna: ruido que crece y se apaga
+	var ruido := [0.0]
+	sonidos.gol = hacer.call(2.2, func(x, f):
+		ruido[0] = lerpf(ruido[0], randf_range(-1, 1), 0.25)
+		return ruido[0] * 1.4 * sin(minf(f * 4.0, 1.0) * PI * 0.5) * (1.0 - f * f) + sin(x * TAU * 3000) * 0.15 * float(f < 0.12))
+	for i in 4:
+		var a := AudioStreamPlayer.new()
+		add_child(a)
+		reproductor.append(a)
+
+func _sonar(nombre: String, vol := 1.0):
+	if not Partida.opciones.get("sonido", true) or not sonidos.has(nombre):
+		return
+	for a in reproductor:
+		if not a.playing:
+			a.stream = sonidos[nombre]
+			a.volume_db = linear_to_db(vol)
+			a.play()
+			return
+
+# ---------------------------------------------------------------- dibujo
+
+func _armar_publico():
+	var colores := [est.c1, est.c2, Color.WHITE, Color("f1c27d"), Color("8d5524"), est.c1.darkened(0.3)]
+	for fila in 15:
+		var y := 120.0 + fila * 22
+		var x := fmod(fila * 7.0, 14.0)
+		while x < W:
+			publico.append([Vector2(x, y), colores[randi() % colores.size()], randf() * TAU])
+			x += randf_range(11, 17)
+
+func _draw():
+	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10
+	desplazo = off
+	draw_set_transform(off)
+	_dibujar_estadio()
+	_dibujar_arco(-1, false)
+	_dibujar_arco(1, false)
+	for j in jugadores:
+		_sombra(j.pos.x, 26)
+	_sombra(pelota.pos.x, 14)
+	_dibujar_pelota()
+	for j in jugadores:
+		_dibujar_jugador(j)
+	_dibujar_arco(-1, true)
+	_dibujar_arco(1, true)
+	draw_set_transform(Vector2.ZERO)
+	_dibujar_clima()
+	_dibujar_hud()
+	if tactil and estado in ["juego", "previa", "gol"]:
+		_dibujar_tactil()
+
+func _dibujar_estadio():
+	if fondo:
+		draw_texture_rect(fondo, Rect2(0, 0, W, H), false, [Color(0.55, 0.58, 0.8), Color(0.9, 0.9, 0.92), Color(0.95, 0.75, 0.62)][horario])
+	else:
+		# cielo según el horario
+		var cielo: Color = [Color("0b1330"), Color("7ec8f0"), Color("f08a4b")][horario]
+		if clima in [1, 4]:
+			cielo = cielo.darkened(0.35).lerp(Color("4a5160"), 0.4)
+		draw_rect(Rect2(0, 0, W, 110), cielo)
+		if horario == 2:
+			draw_rect(Rect2(0, 70, W, 40), Color("f6c36a", 0.6))
+		if horario > 0 and clima in [0, 3]:
+			draw_circle(Vector2(W / 2 + 260, 60 if horario == 1 else 96), 28, Color("fff3b0") if horario == 1 else Color("ffd27a"))
+		for lado in [140.0, W - 140.0]:     # torres de iluminación
+			draw_rect(Rect2(lado - 3, 10, 6, 100), Color("2a3350"))
+			draw_rect(Rect2(lado - 40, 6, 80, 22), Color("39425f"))
+			for i in 5:
+				draw_circle(Vector2(lado - 32 + i * 16, 17), 6, Color("fff7d0"))
+			if horario != 1:
+				draw_circle(Vector2(lado, 17), 70, Color(1, 1, 0.8, 0.06))
+		# tribunas con franjas del club
+		for fila in 16:
+			var c: Color = est.c1 if (fila / 2) % 2 == 0 else est.c2
+			draw_rect(Rect2(0, 106 + fila * 22, W, 22), c.darkened(0.55 + 0.02 * (fila % 2)))
+		var salto := 2.0 + festejo * 9.0
+		for p in publico:
+			var y: float = p[0].y - absf(sin(t * (3.0 + festejo * 6) + p[2])) * salto
+			draw_rect(Rect2(p[0].x, y, 8, 8), p[1].darkened(0.15))
+			draw_rect(Rect2(p[0].x + 1, y + 8, 6, 6), p[1].darkened(0.5))
+		# banderas
+		for i in 5:
+			var x := 120.0 + i * 230
+			var ola := sin(t * 3 + i) * 6
+			var franjas := [Estilo.CELESTE, Color.WHITE, Estilo.CELESTE] if i % 2 == 0 else [est.c1, est.c2, est.c1]
+			for k in 3:
+				draw_colored_polygon(PackedVector2Array([Vector2(x, 160 + k * 18 + ola), Vector2(x + 90, 154 + k * 18 - ola), Vector2(x + 90, 172 + k * 18 - ola), Vector2(x, 178 + k * 18 + ola)]), franjas[k])
+		# carteles de publicidad
+		draw_rect(Rect2(0, 458, W, 42), Color("101828"))
+		for i in 6:
+			var x := i * 200.0 + fmod(t * 30.0, 200.0) - 200
+			var txt: String = PUBLICIDAD[posmod(i - int(t * 30.0 / 200.0), PUBLICIDAD.size())]
+			draw_rect(Rect2(x + 6, 462, 188, 34), est.c1 if i % 2 == 0 else est.c2)
+			draw_string(fuente, Vector2(x + 6, 486), txt, HORIZONTAL_ALIGNMENT_CENTER, 188, 15, Estilo.TINTA if (est.c1 if i % 2 == 0 else est.c2).get_luminance() > 0.5 else Color.WHITE)
+	# la cancha
+	var pasto := Color("3f9a3a") if est.fondo == "" else Color("8a6a3c")
+	draw_rect(Rect2(0, 500, W, H - 500), pasto)
+	if est.fondo == "":
+		for i in 9:
+			if i % 2 == 0:
+				draw_rect(Rect2(i * 128.0, 500, 128, H - 500), pasto.lightened(0.08))
+	var linea := Color(1, 1, 1, 0.75)
+	draw_line(Vector2(0, 512), Vector2(W, 512), linea, 3)
+	draw_line(Vector2(W / 2, 512), Vector2(W / 2, H), linea, 3)
+	_elipse(Vector2(W / 2, 590), Vector2(120, 34), linea)
+	for lado in [0.0, W]:
+		var s := 1.0 if lado == 0.0 else -1.0
+		draw_polyline(PackedVector2Array([Vector2(lado, 528), Vector2(lado + s * 190, 528), Vector2(lado + s * 210, 640), Vector2(lado, 640)]), linea, 3)
+
+func _elipse(c: Vector2, r: Vector2, col: Color):
+	var pts := PackedVector2Array()
+	for i in 41:
+		var a := TAU * i / 40.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	draw_polyline(pts, col, 3)
+
+## Arco dibujado (assets/arco): red.png va atrás de los jugadores y palo.png adelante.
+## Medidas de la imagen: el palo está centrado en x=253,5 y va de y=10 (travesaño) a y=323 (piso).
+const ARCO_PALO_X := 253.5
+const ARCO_TRAV_Y := 10.0
+const ARCO_PISO_Y := 323.0
+
+func _dibujar_arco(lado: int, frente: bool):
+	var tex: Texture2D = tex_palo if frente else tex_red
+	if tex:
+		var esc := (SUELO - TRAVESANO) / (ARCO_PISO_Y - ARCO_TRAV_Y)
+		var rect := Rect2(ARCO_ANCHO - ARCO_PALO_X * esc, TRAVESANO - ARCO_TRAV_Y * esc, tex.get_width() * esc, tex.get_height() * esc)
+		if lado == 1:   # el derecho es el izquierdo espejado
+			draw_set_transform(desplazo + Vector2(W, 0), 0, Vector2(-1, 1))
+		draw_texture_rect(tex, rect, false)
+		draw_set_transform(desplazo)
+		return
+	var x_palo := ARCO_ANCHO if lado == -1 else W - ARCO_ANCHO
+	var x_fondo := 0.0 if lado == -1 else W
+	if not frente:
+		# red (atrás de los jugadores)
+		var red := Color(1, 1, 1, 0.28)
+		for i in 9:
+			var x := lerpf(x_fondo, x_palo, i / 8.0)
+			draw_line(Vector2(x, TRAVESANO), Vector2(x, SUELO), red, 1.5)
+		for i in 11:
+			var y := lerpf(TRAVESANO, SUELO, i / 10.0)
+			draw_line(Vector2(x_fondo, y), Vector2(x_palo, y), red, 1.5)
+		draw_line(Vector2(x_fondo + lado * -8, TRAVESANO), Vector2(x_fondo + lado * -8, SUELO), Color(0.85, 0.85, 0.85), 5)
+	else:
+		# palo y travesaño (adelante)
+		draw_line(Vector2(x_fondo, TRAVESANO), Vector2(x_palo + lado * -4, TRAVESANO), Color.WHITE, 10)
+		draw_line(Vector2(x_palo, TRAVESANO - 5), Vector2(x_palo, SUELO), Color.WHITE, 10)
+		draw_line(Vector2(x_palo - 2, TRAVESANO), Vector2(x_palo - 2, SUELO), Color(0.75, 0.75, 0.8), 3)
+
+func _sombra(x: float, r: float):
+	draw_set_transform(Vector2(x, SUELO + 2), 0, Vector2(1, 0.25))
+	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.3))
+	draw_set_transform(Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10)
+
+func _dibujar_pelota():
+	var p := pelota
+	for i in rastro.size():
+		var f := 1.0 - float(i) / rastro.size()
+		draw_circle(rastro[i], BR * (0.4 + f * 0.8), Color(1, 0.45 + f * 0.4, 0.1, f * 0.7))
+	if p.fuego:
+		draw_circle(p.pos, BR + 8 + sin(t * 40) * 2, Color(1, 0.5, 0.1, 0.5))
+	if tex_pelota:
+		var lado := BR * 2.1
+		draw_set_transform(desplazo + p.pos, p.giro, Vector2.ONE)
+		draw_texture_rect(tex_pelota, Rect2(-lado / 2, -lado / 2, lado, lado), false)
+		draw_set_transform(desplazo)
+		return
+	draw_circle(p.pos, BR, Color.WHITE)
+	for i in 5:   # gajos negros que giran
+		var a: float = p.giro + TAU * i / 5.0
+		draw_circle(p.pos + Vector2(cos(a), sin(a)) * BR * 0.62, BR * 0.26, Color("1d1d1d"))
+	draw_circle(p.pos, BR * 0.28, Color("1d1d1d"))
+	draw_arc(p.pos, BR, 0, TAU, 24, Color("1d1d1d"), 2)
+
+func _dibujar_jugador(j: Dictionary):
+	var spr: Texture2D = j.sprite
+	if spr:
+		var c := _cuadro(j)
+		var giro := sin(t * 18) * 0.2 if j.mareado > 0 else 0.0
+		draw_set_transform(desplazo + j.pos, giro, Vector2(j.lado, 1))
+		if j.poder_listo:
+			draw_circle(Vector2(20, 55), 22 + sin(t * 30) * 3, Color(1, 0.5, 0.1, 0.5))
+		draw_texture_rect_region(spr, Rect2(-CABEZA, Vector2(CUADRO, CUADRO)), Rect2(c * CUADRO, 0, CUADRO, CUADRO))
+		draw_set_transform(desplazo)
+		if j.mareado > 0:
+			for i in 3:
+				var a := t * 6 + TAU * i / 3
+				draw_string(fuente, j.pos + Vector2(cos(a) * 34 - 8, -R - 10 + sin(a) * 8), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Estilo.ORO)
+		return
+	var b := _botin(j)
+	# botín
+	var ang: float = (b - j.pos).angle() - PI / 2
+	draw_set_transform(b + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10, ang, Vector2(1, 1))
+	if j.poder_listo:
+		draw_circle(Vector2.ZERO, BOTIN_R + 9 + sin(t * 30) * 3, Color(1, 0.5, 0.1, 0.55))
+	var bota := PackedVector2Array()
+	for v in [Vector2(-10, -10), Vector2(8, -10), Vector2(10, 2), Vector2(22, 6), Vector2(22, 14), Vector2(-12, 14)]:
+		bota.append(Vector2(v.x * j.lado, v.y))
+	draw_colored_polygon(bota, j.color)
+	draw_polyline(bota + PackedVector2Array([bota[0]]), Estilo.TINTA, 2)
+	draw_line(Vector2(-12 * j.lado, 14), Vector2(22 * j.lado, 14), Color.WHITE, 3)
+	draw_set_transform(Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10)
+	# cabeza: el retrato recortado en círculo (mira hacia el arco que ataca)
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var tex: Texture2D = j.tex
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	var lado_uv := minf(tw, th) * 0.92
+	var centro_uv := Vector2(tw / 2, lado_uv / 2 + th * 0.02)
+	var mareo := sin(t * 18) * 0.25 if j.mareado > 0 else 0.0
+	for i in 32:
+		var a := TAU * i / 32.0
+		var d := Vector2(cos(a), sin(a))
+		pts.append(j.pos + d.rotated(mareo) * R)
+		var u := centro_uv + Vector2(d.x * (1 if j.lado == 1 else -1), d.y) * lado_uv / 2
+		uvs.append(Vector2(u.x / tw, u.y / th))
+	draw_colored_polygon(pts, Color.WHITE, uvs, tex)
+	draw_arc(j.pos, R, 0, TAU, 40, Estilo.TINTA, 4)
+	draw_arc(j.pos, R - 3, deg_to_rad(200), deg_to_rad(250), 8, Color(1, 1, 1, 0.5), 3)
+	# camiseta: una franja de color debajo del mentón
+	draw_arc(j.pos, R + 3, deg_to_rad(55), deg_to_rad(125), 14, j.color, 7)
+	draw_arc(j.pos, R + 3, deg_to_rad(80), deg_to_rad(100), 6, j.color2, 7)
+	if j.mareado > 0:
+		for i in 3:
+			var a := t * 6 + TAU * i / 3
+			draw_string(fuente, j.pos + Vector2(cos(a) * 34 - 8, -R - 6 + sin(a) * 8), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Estilo.ORO)
+
+func _dibujar_hud():
+	# marcador
+	var cx := W / 2
+	var caja := Rect2(cx - 300, 8, 600, 70)
+	draw_style_box(Estilo.caja(Color(Estilo.AZUL, 0.92), Estilo.ORO, 3, 12), caja)
+	for k in 2:
+		var j: Dictionary = jugadores[k]
+		var x := cx - 290 if k == 0 else cx + 90
+		var nom: String = j.equipo.nombre.to_upper()
+		draw_string(fuente, Vector2(x + (34 if k == 0 else 0), 36), nom, HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT, 166, 16 if nom.length() < 16 else 11, Color.WHITE)
+		Escudo.dibujar(self, Rect2(Vector2(x if k == 0 else x + 170, 14), Vector2(30, 30)), j.equipo)
+		# barra de poder
+		if not Partida.poder_activo():
+			continue
+		var barra := Rect2(x, 48, 200, 14)
+		draw_rect(barra, Color(0, 0, 0, 0.5))
+		var lleno := barra
+		lleno.size.x *= j.poder
+		if k == 1:
+			lleno.position.x = barra.end.x - lleno.size.x
+		var col: Color = Color(1, 0.55 + sin(t * 12) * 0.2, 0.1) if j.poder >= 1.0 else j.color
+		draw_rect(lleno, col)
+		draw_rect(barra, Color.WHITE, false, 1.5)
+		if j.poder >= 1.0 and not j.poder_listo:
+			draw_string(fuente, Vector2(barra.position.x, 76), "¡PODER LISTO!", HORIZONTAL_ALIGNMENT_CENTER, 200, 12, Estilo.ORO)
+	draw_string(fuente, Vector2(cx - 80, 54), str(jugadores[0].goles), HORIZONTAL_ALIGNMENT_CENTER, 60, 40, Estilo.ORO)
+	draw_string(fuente, Vector2(cx + 20, 54), str(jugadores[1].goles), HORIZONTAL_ALIGNMENT_CENTER, 60, 40, Estilo.ORO)
+	var reloj := "ORO" if gol_de_oro else ("+" if tiempo_extra else "") + str(int(ceil(tiempo)))
+	draw_rect(Rect2(cx - 22, 20, 44, 32), Color("0c1020"))
+	draw_string(fuente, Vector2(cx - 22, 44), reloj, HORIZONTAL_ALIGNMENT_CENTER, 44, 20 if reloj.length() < 3 else 16, Color("ff5a4a") if tiempo < 10 and not gol_de_oro else Color.WHITE)
+	# cartel grande
+	if cartel_t > 0.0:
+		var entra := clampf((2.4 - cartel_t) * 6, 0.0, 1.0) if cartel_t > 1.0 else 1.0
+		var a := clampf(cartel_t * 3, 0.0, 1.0)
+		var tam := int(64 * lerpf(1.6, 1.0, entra))
+		draw_string_outline(fuente, Vector2(0, 280), cartel, HORIZONTAL_ALIGNMENT_CENTER, W, tam, 16, Color(Estilo.TINTA, a))
+		draw_string(fuente, Vector2(0, 280), cartel, HORIZONTAL_ALIGNMENT_CENTER, W, tam, Color(Estilo.ORO, a))
+		if cartel_sub != "":
+			draw_string_outline(fuente, Vector2(0, 326), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, 8, Color(Estilo.TINTA, a))
+			draw_string(fuente, Vector2(0, 326), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, Color(1, 1, 1, a))
+
+func _dibujar_tactil():
+	var nombres := {izq = "◀", der = "▶", patada = "PATEAR", salto = "▲", poder = "PODER"}
+	for n in BOTONES_TACTILES:
+		var c: Vector2 = BOTONES_TACTILES[n]
+		var apretado: bool = n in toques.values()
+		var col: Color = Color(1, 1, 1, 0.35 if apretado else 0.18)
+		if n == "poder" and jugadores[0].poder >= 1.0:
+			col = Color(1, 0.55, 0.1, 0.6)
+		draw_circle(c, 50, col)
+		draw_arc(c, 50, 0, TAU, 32, Color(1, 1, 1, 0.5), 2)
+		draw_string(fuente, c + Vector2(-50, 7), nombres[n], HORIZONTAL_ALIGNMENT_CENTER, 100, 16 if n.length() > 4 else 26, Color(1, 1, 1, 0.85))
+
+# ---------------------------------------------------------------- clima
+
+func _armar_clima():
+	var n: int = [0, 170, 130, 0, 230][clima]
+	for i in n:
+		gotas.append(Vector2(randf() * W, randf() * H))
+
+func _mover_clima(dt: float):
+	if clima in [3, 4]:
+		# ráfagas que cambian de lado de a poco
+		viento = sin(t * 0.25) * 520.0 + sin(t * 1.3) * 120.0
+	relampago = maxf(0.0, relampago - dt * 2.5)
+	if clima == 4 and randf() < dt * 0.12:
+		relampago = 1.0
+		sacudida = maxf(sacudida, 0.2)
+	var caida := 900.0 if clima in [1, 4] else 70.0
+	for i in gotas.size():
+		var g: Vector2 = gotas[i]
+		g.y += caida * dt
+		g.x += (viento * 0.25 + (sin(t * 2 + i) * 30.0 if clima == 2 else 0.0)) * dt
+		if g.y > H:
+			g = Vector2(randf() * W, -10)
+		g.x = fposmod(g.x, W)
+		gotas[i] = g
+
+func _dibujar_clima():
+	if clima in [1, 4]:
+		var d := Vector2(viento * 0.012, 16)
+		for g in gotas:
+			draw_line(g, g + d, Color(0.8, 0.86, 1.0, 0.65), 2.0)
+	elif clima == 2:
+		for g in gotas:
+			draw_circle(g, 2.5, Color(1, 1, 1, 0.85))
+	if relampago > 0.0:
+		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, relampago * 0.45))
+	if clima != 0:
+		var txt: String = ["", "LLUVIA", "❄ NIEVE", "VIENTO", "TORMENTA"][clima]
+		if clima in [3, 4]:
+			txt += "  " + ("➜" if viento > 0 else "⬅") + " %d" % int(absf(viento) / 30.0)
+		draw_string_outline(fuente, Vector2(W / 2 - 150, 98), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 4, Estilo.TINTA)
+		draw_string(fuente, Vector2(W / 2 - 150, 98), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, Color.WHITE)
