@@ -57,6 +57,7 @@ scenes/partido/partido.gd   el partido: física, IA, clima, dibujo, HUD, sonido,
 scenes/ui/                  estilo de menús, escudo genérico, grilla de equipos
 assets/jugadores/           jugadores genéricos por colores (kit); equipos/ tiene los propios de cada club
 assets/arco/, assets/pelota/ arco (red atrás y palo adelante) y pelota
+assets/cancha/              cancha en perspectiva
 assets/retratos/            caras de los personajes (de Combate Argentino)
 assets/escudos/             (opcional) escudos propios: <id>.png de 128×128
 tools/                      procesar hojas de jugadores y prueba de torneos sin pantalla

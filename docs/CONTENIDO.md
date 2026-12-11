@@ -37,6 +37,9 @@ Lista de lo que falta: [JUGADORES_FALTANTES.md](JUGADORES_FALTANTES.md).
 ## Escudos
 Por defecto se dibuja un escudo genérico con los colores y las iniciales. Para usar uno propio: `assets/escudos/<id>.png` de 128×128 con fondo transparente (por ejemplo `assets/escudos/boca_juniors.png`). Los escudos oficiales son marcas de cada club: usar solo los que se tenga permiso para usar.
 
+## Cancha
+`assets/cancha/cancha.png`: la cancha en perspectiva. El código usa la imagen desde el borde de arriba del pasto (`CANCHA_Y_ORIGEN` = 378) y la ubica para que la línea de adelante (`CANCHA_LINEA` = 835,5) quede bajo los pies de los jugadores; arriba sigue la tribuna dibujada con los colores del club y los carteles de publicidad. Se tiñe según el horario y el clima. Si se cambia la imagen, actualizar esas dos constantes en `partido.gd`. Los estadios con fondo propio (potrero, Obelisco) siguen con cancha de tierra.
+
 ## Arco y pelota
 - `assets/arco/red.png` (se dibuja atrás de los jugadores) y `assets/arco/palo.png` (adelante, mismo tamaño y posición). Es el arco izquierdo; el derecho se espeja. Medidas que usa el código (`ARCO_PALO_X`, `ARCO_TRAV_Y`, `ARCO_PISO_Y` en `partido.gd`): centro del palo en x = 253,5, travesaño en y = 10 y piso en y = 323 dentro de la imagen.
 - `assets/pelota/pelota.png`: la pelota, gira por código.

@@ -42,6 +42,7 @@ var relampago := 0.0
 var tex_red: Texture2D
 var tex_palo: Texture2D
 var tex_pelota: Texture2D
+var tex_cancha: Texture2D
 var desplazo := Vector2.ZERO
 var cartel := ""
 var cartel_sub := ""
@@ -77,10 +78,13 @@ var reproductor: Array = []
 func _ready():
 	randomize()
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
-	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"]]:
+	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cancha", "res://assets/cancha/cancha.png"]]:
 		if ResourceLoader.exists(par[1]):
 			set(par[0], load(par[1]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if tex_cancha:
+		var esc := W / tex_cancha.get_width()
+		CANCHA_Y_DESTINO = SUELO + 3 - (CANCHA_LINEA - CANCHA_Y_ORIGEN) * esc
 	Partida.preparar_ajustes()
 	clima = Partida.clima_partido
 	horario = Partida.horario_partido
@@ -779,13 +783,25 @@ func _dibujar_estadio():
 			var franjas := [Estilo.CELESTE, Color.WHITE, Estilo.CELESTE] if i % 2 == 0 else [est.c1, est.c2, est.c1]
 			for k in 3:
 				draw_colored_polygon(PackedVector2Array([Vector2(x, 160 + k * 18 + ola), Vector2(x + 90, 154 + k * 18 - ola), Vector2(x + 90, 172 + k * 18 - ola), Vector2(x, 178 + k * 18 + ola)]), franjas[k])
-		# carteles de publicidad
-		draw_rect(Rect2(0, 458, W, 42), Color("101828"))
+		# carteles de publicidad (justo arriba del pasto)
+		var y_pub := CANCHA_Y_DESTINO - 38 if tex_cancha else 458.0
+		draw_rect(Rect2(0, y_pub, W, 42), Color("101828"))
 		for i in 6:
 			var x := i * 200.0 + fmod(t * 30.0, 200.0) - 200
 			var txt: String = PUBLICIDAD[posmod(i - int(t * 30.0 / 200.0), PUBLICIDAD.size())]
-			draw_rect(Rect2(x + 6, 462, 188, 34), est.c1 if i % 2 == 0 else est.c2)
-			draw_string(fuente, Vector2(x + 6, 486), txt, HORIZONTAL_ALIGNMENT_CENTER, 188, 15, Estilo.TINTA if (est.c1 if i % 2 == 0 else est.c2).get_luminance() > 0.5 else Color.WHITE)
+			draw_rect(Rect2(x + 6, y_pub + 4, 188, 34), est.c1 if i % 2 == 0 else est.c2)
+			draw_string(fuente, Vector2(x + 6, y_pub + 28), txt, HORIZONTAL_ALIGNMENT_CENTER, 188, 15, Estilo.TINTA if (est.c1 if i % 2 == 0 else est.c2).get_luminance() > 0.5 else Color.WHITE)
+	# la cancha dibujada (assets/cancha/cancha.png), salvo en los potreros con fondo propio
+	if tex_cancha and est.fondo == "":
+		var tinte: Color = [Color(0.82, 0.86, 0.92), Color.WHITE, Color(1.0, 0.9, 0.8)][horario]
+		if clima in [1, 4]:
+			tinte = tinte.darkened(0.2)
+		elif clima == 2:
+			tinte = tinte.lerp(Color(0.95, 0.97, 1.0), 0.3)
+		var origen := Rect2(0, CANCHA_Y_ORIGEN, tex_cancha.get_width(), tex_cancha.get_height() - CANCHA_Y_ORIGEN)
+		var esc := W / tex_cancha.get_width()
+		draw_texture_rect_region(tex_cancha, Rect2(0, CANCHA_Y_DESTINO, W, origen.size.y * esc), origen, tinte)
+		return
 	# la cancha
 	var pasto := Color("3f9a3a") if est.fondo == "" else Color("8a6a3c")
 	draw_rect(Rect2(0, 500, W, H - 500), pasto)
@@ -807,6 +823,12 @@ func _elipse(c: Vector2, r: Vector2, col: Color):
 		var a := TAU * i / 40.0
 		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
 	draw_polyline(pts, col, 3)
+
+## Cancha dibujada: se usa desde el borde de arriba del pasto (y=378 en la imagen) y se ubica
+## de modo que la línea de adelante (y=835,5 en la imagen) quede bajo los pies (SUELO + 3).
+const CANCHA_Y_ORIGEN := 378.0
+const CANCHA_LINEA := 835.5
+var CANCHA_Y_DESTINO := 0.0
 
 ## Arco dibujado (assets/arco): red.png va atrás de los jugadores y palo.png adelante.
 ## Medidas de la imagen: el palo está centrado en x=253,5 y va de y=10 (travesaño) a y=323 (piso).
