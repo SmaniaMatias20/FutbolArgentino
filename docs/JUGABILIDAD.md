@@ -220,3 +220,16 @@ Hay 25 logros (`Partida.LOGROS`); se ven en la vitrina, solapa LOGROS, de a 15 p
 | De oro | CAMPEÓN | normal |
 
 Los otros logros nuevos: GOL DE ORO, BAJO LA NIEVE, GANAR DE VISITANTE (en liga o copa) y DIEZ VICTORIAS (contador en `Partida.contadores`). Al terminar un partido, si un logro desbloquea una pelota, el cartel lo avisa. Prueba: `tools/prueba_logros.gd`.
+
+## Modo Especial (eventos)
+
+Se elige en la previa (fila MODO: Normal / Especial). En liga y copa se elige al crear el torneo y queda guardado en `torneo.especial`. `Partida.es_especial()` dice si el partido actual es Especial.
+
+Cada 14 a 24 segundos (el primero entre 8 y 14) pasa un evento al azar, de a uno, con cartel al empezar y al terminar (`EVENTOS` en partido.gd):
+
+| Evento | Dura | Qué hace |
+|---|---|---|
+| Corte de luz | 6 s | Pantalla a oscuras (titila al irse y al volver); la pelota se ve con un aro tenue |
+| Baja tensión | 9 s | Las luces parpadean y bajan a ratos |
+| Pelota pinchada | 10 s | Pica 75 % menos, pesa 35 % más, rueda menos, la patada sale 40 % más floja; se dibuja chata |
+| Gol doble | 15 s | Los goles valen 2; cartel "GOL x2" con cuenta regresiva |

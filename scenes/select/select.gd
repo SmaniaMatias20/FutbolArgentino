@@ -62,10 +62,10 @@ func _armar_previa():
 	panel_previa.position = Vector2(576 - 290, 282)
 	add_child(panel_previa)
 	if _es_torneo():
-		claves = ["pelota", "botines", "dificultad", "tiempo", "jugar"]
+		claves = ["modo", "pelota", "botines", "dificultad", "tiempo", "jugar"]
 		panel_previa.position.y = 300
 	else:
-		claves = ["pelota", "botines", "estadio", "publico", "clima", "horario", "tiempo"]
+		claves = ["modo", "pelota", "botines", "estadio", "publico", "clima", "horario", "tiempo"]
 		if Partida.modo == Partida.Modo.CPU:
 			claves.append("dificultad")
 		claves.append_array(["empate", "goles", "poder", "jugar"])
@@ -100,6 +100,7 @@ func _texto_previa(k: String) -> String:
 		"pelota":
 			var pa := Partida.pelota_actual()
 			return "PELOTA: ◀ %s ▶   (%d/%d)" % [pa[1].to_upper(), Partida.pelotas_desbloqueadas().size(), Partida.PELOTAS.size()]
+		"modo": return "MODO%s: ◀ %s ▶" % [" DEL TORNEO" if _es_torneo() else "", "ESPECIAL (CON EVENTOS)" if Partida.opciones.get("especial", false) else "NORMAL"]
 		"botines": return "BOTINES: ◀ %s ▶" % Partida.BOTINES[Partida.botin_actual()][0].to_upper()
 		"estadio":
 			var n := Partida.nombre_estadio().to_upper()
@@ -129,6 +130,7 @@ func _cambiar(d: int):
 				if lista[k][0] == Partida.pelota_actual()[0]:
 					i = k
 			Partida.opciones.pelota = lista[wrapi(i + d, 0, lista.size())][0]
+		"modo": Partida.opciones.especial = not Partida.opciones.get("especial", false)
 		"botines": Partida.opciones.botin = wrapi(Partida.botin_actual() + d, 0, Partida.BOTINES.size())
 		"estadio": Partida.estadio = wrapi(Partida.estadio + d, 0, Partida.ESTADIOS.size())
 		"publico": a.publico = wrapi(int(a.get("publico", 0)) + d, 0, Partida.PUBLICO.size())

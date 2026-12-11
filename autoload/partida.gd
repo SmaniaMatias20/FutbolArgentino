@@ -334,6 +334,13 @@ func dificultad(v := Vector2i(-1, -1)) -> float:
 		base += torneo.fecha * 0.006
 	return clampf(base, 0.08, 1.0)
 
+## Modo de juego: Normal o Especial (con eventos: corte de luz, pelota pinchada, gol doble...).
+## En amistosos se elige en la previa; en liga y copa se elige al crear el torneo y queda fijo.
+func es_especial() -> bool:
+	if en_torneo():
+		return bool(torneo.get("especial", false))
+	return bool(opciones.get("especial", false))
+
 ## Dificultad (índice en DIFICULTADES) del torneo en curso: se elige al empezarlo y queda fija.
 func dificultad_torneo() -> int:
 	return int(torneo.get("dificultad", opciones.dificultad))
@@ -553,7 +560,7 @@ func nueva_liga():
 		tabla.append({pj = 0, pg = 0, pe = 0, pp = 0, gf = 0, gc = 0})
 	torneo = {tipo = "liga", nombre = divisiones[div].nombre, equipos = eq, mio = eq.find(equipo_j),
 		fixture = _todos_contra_todos(eq.size()), fecha = 0, tabla = tabla, resultados = [], campeon = -1, ronda = 0,
-		dificultad = opciones.dificultad}
+		dificultad = opciones.dificultad, especial = bool(opciones.get("especial", false))}
 	_preparar_partido_torneo()
 	guardar()
 
@@ -584,7 +591,7 @@ func nueva_copa(elegidos: Array):
 		cruces.append([i, i + 1])
 	torneo = {tipo = "copa", nombre = "Copa Argentina", equipos = eq, mio = eq.find(equipo_j),
 		cruces = cruces, ronda = 0, eliminado = false, resultados = [], campeon = -1, fecha = 0,
-		dificultad = opciones.dificultad}
+		dificultad = opciones.dificultad, especial = bool(opciones.get("especial", false))}
 	_preparar_partido_torneo()
 	guardar()
 

@@ -323,6 +323,7 @@ func _physics_process(dt: float):
 					else:
 						_terminar()
 						return
+			_mover_eventos(dt)
 			_mover_jugadores(dt, true)
 			_mover_pelota(dt)
 			_grabar(true)
@@ -687,7 +688,7 @@ func _mover_pelota(dt: float):
 	var h := dt / pasos
 	for i in pasos:
 		if not p.fuego:
-			p.vel.y += GRAV_PELOTA * pelota_def[4] * h
+			p.vel.y += GRAV_PELOTA * pelota_def[4] * (1.35 if evento == "pinchada" else 1.0) * h
 			p.vel.x *= 1.0 - ROCE_AIRE * h   # el aire la frena un poco
 			if p.pos.y < SUELO - BR - 4:
 				p.vel.x += viento * h
@@ -714,11 +715,11 @@ func _pelota_bordes(p: Dictionary, h: float):
 			p.fuego = false
 		if absf(p.vel.y) > PIQUE_MINIMO:
 			if absf(p.vel.y) > 260: _sonar("pique", 0.4)
-			p.vel.y = -p.vel.y * minf(0.95, PIQUE_REBOTE[clima] * pelota_def[3]) * (1.0 - desgaste * 0.25)
+			p.vel.y = -p.vel.y * minf(0.95, PIQUE_REBOTE[clima] * pelota_def[3] * (0.25 if evento == "pinchada" else 1.0)) * (1.0 - desgaste * 0.25)
 			p.vel.x *= lerpf(PIQUE_ROCE[clima], 0.85, desgaste)   # el barro la frena
 		else:
 			p.vel.y = 0.0
-			p.vel.x *= maxf(0.0, 1.0 - lerpf(RUEDA_ROCE[clima] * pelota_def[5], 2.5, desgaste) * h)
+			p.vel.x *= maxf(0.0, 1.0 - lerpf(RUEDA_ROCE[clima] * pelota_def[5] * (3.0 if evento == "pinchada" else 1.0), 2.5, desgaste) * h)
 	if p.pos.y < BR - extra:   # el techo es el borde de arriba de la ventana (más alta que 648, ver extra)
 		p.pos.y = BR - extra
 		p.vel.y = absf(p.vel.y) * 0.6
@@ -825,7 +826,7 @@ func _patear(p: Dictionary, j: Dictionary, k: int):
 		return
 	var altura := clampf((j.pos.y + R - p.pos.y) / 90.0, -0.3, 1.0)   # pelota alta = sale más plana
 	var dir := Vector2(j.lado, -0.62 + altura * 0.35).normalized()
-	p.vel = dir * FUERZA_PATADA * j.fisico + Vector2(j.vel.x * 0.4, 0)
+	p.vel = dir * FUERZA_PATADA * j.fisico * (0.6 if evento == "pinchada" else 1.0) + Vector2(j.vel.x * 0.4, 0)
 	p.cabeza = -1
 	p.fuego = false
 	p.ultimo = k
@@ -860,7 +861,7 @@ func _revisar_gol(p: Dictionary):
 	if anota < 0:
 		return
 	var j: Dictionary = jugadores[anota]
-	j.goles += 1
+	j.goles += 2 if evento == "doble" else 1
 	p.anoto = anota
 	if anota == 0 and not j.cpu:
 		if p.get("cabeza", -1) == 0:
@@ -880,7 +881,7 @@ func _revisar_gol(p: Dictionary):
 		if anota == 0 and p.fuego:
 			Partida.desbloquear("gol_de_fuego")
 	var frase: String = "¡GOLAZO!" if p.fuego else FRASES_GOL[randi() % FRASES_GOL.size()]
-	_mostrar_cartel(frase, "Gol de " + j.equipo.nombre, 2.2)
+	_mostrar_cartel(frase, ("¡Vale doble! " if evento == "doble" else "") + "Gol de " + j.equipo.nombre, 2.2)
 	estado = "gol"
 	estado_t = 0.0
 	festejo = 1.0 if j.local else 0.0   # la hinchada (toda local) solo festeja los goles de su equipo
@@ -1471,6 +1472,7 @@ func _draw():
 	_dibujar_papelitos()
 	draw_set_transform(Vector2.ZERO)
 	_dibujar_clima()
+	_dibujar_evento()
 	_dibujar_hud()
 	if tactil and estado in ["juego", "previa", "gol"]:
 		draw_set_transform(Vector2(0, extra))   # los botones, abajo
@@ -2158,8 +2160,12 @@ func _dibujar_pelota():
 		draw_circle(p.pos, BR + 8 + sin(t * 40) * 2, Color(1, 0.5, 0.1, 0.5))
 	if tex_pelota:
 		var lado := BR * 2.1
-		draw_set_transform(desplazo + p.pos, p.giro, Vector2.ONE)
-		draw_texture_rect(tex_pelota, Rect2(-lado / 2, -lado / 2, lado, lado), false)
+		if evento == "pinchada":   # chata y apoyada abajo
+			draw_set_transform(desplazo + p.pos + Vector2(0, BR * 0.35), 0.0, Vector2(1.15, 0.65))
+			draw_texture_rect(tex_pelota, Rect2(-lado / 2, -lado / 2, lado, lado), false, Color(0.8, 0.8, 0.8))
+		else:
+			draw_set_transform(desplazo + p.pos, p.giro, Vector2.ONE)
+			draw_texture_rect(tex_pelota, Rect2(-lado / 2, -lado / 2, lado, lado), false)
 		draw_set_transform(desplazo)
 		return
 	draw_circle(p.pos, BR, Color.WHITE)
@@ -2439,3 +2445,71 @@ func _dibujar_clima():
 			txt += "  " + ("➜" if viento > 0 else "⬅") + " %d" % int(absf(viento) / 30.0)
 		draw_string_outline(fuente, Vector2(W / 2 - 150, 112), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 4, Estilo.TINTA)
 		draw_string(fuente, Vector2(W / 2 - 150, 112), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, Color.WHITE)
+
+# ---------------------------------------------------------------- modo Especial: eventos
+
+## Cada tanto, en el modo Especial, pasa algo raro: corte de luz, baja tensión, pelota pinchada o
+## gol doble. Uno por vez, con cartel al empezar y al terminar.
+const EVENTO_CADA := Vector2(14.0, 24.0)    # segundos entre eventos
+const EVENTOS := {
+	apagon = ["¡SE CORTÓ LA LUZ!", "A oscuras: seguí la pelota", 6.0],
+	tension = ["¡BAJA TENSIÓN!", "Las luces no aguantan", 9.0],
+	pinchada = ["¡SE PINCHÓ LA PELOTA!", "No pica y pesa una tonelada", 10.0],
+	doble = ["¡GOL DOBLE!", "Los goles valen 2", 15.0],
+}
+var evento := ""            # el que está pasando ahora ("" = ninguno)
+var evento_t := 0.0         # cuánto le queda
+var proximo_evento := randf_range(8.0, 14.0)
+var luz_evento := 1.0       # 1 = luz normal, 0 = a oscuras (corte de luz y baja tensión)
+
+func _mover_eventos(dt: float):
+	if not Partida.es_especial():
+		return
+	if evento == "":
+		proximo_evento -= dt
+		if proximo_evento <= 0.0 and tiempo > 6.0:
+			evento = EVENTOS.keys().pick_random()
+			evento_t = EVENTOS[evento][2]
+			_mostrar_cartel(EVENTOS[evento][0], EVENTOS[evento][1], 1.8)
+			_sonar("silbato")
+	else:
+		evento_t -= dt
+		if evento_t <= 0.0:
+			match evento:
+				"apagon", "tension": _mostrar_cartel("¡VOLVIÓ LA LUZ!", "", 1.2)
+				"pinchada": _mostrar_cartel("¡PELOTA NUEVA!", "", 1.2)
+				"doble": _mostrar_cartel("SE TERMINÓ EL GOL DOBLE", "", 1.2)
+			evento = ""
+			proximo_evento = randf_range(EVENTO_CADA.x, EVENTO_CADA.y)
+	# luz: el corte titila al irse y al volver; la baja tensión parpadea todo el rato
+	var quiere := 1.0
+	match evento:
+		"apagon":
+			var dur: float = EVENTOS.apagon[2]
+			var pasado := dur - evento_t
+			quiere = 0.0
+			if pasado < 0.6 or evento_t < 0.5:
+				quiere = 1.0 if randf() < 0.35 else 0.1
+		"tension":
+			quiere = randf_range(0.25, 0.6) if randf() < 0.15 else luz_evento
+	luz_evento = quiere if evento in ["apagon", "tension"] and quiere != luz_evento and randf() < 0.5 else lerpf(luz_evento, quiere, minf(1.0, dt * 8))
+
+func _dibujar_evento():
+	if estado == "fin":
+		return
+	if luz_evento < 0.99:
+		draw_rect(Rect2(-margen_x - 20, 0, W + 2 * margen_x + 40, H + extra + 200), Color(0.0, 0.0, 0.04, (1.0 - luz_evento) * 0.9))
+		if not pelota.is_empty() and estado in ["juego", "gol", "previa"]:   # la pelota se ve apenas
+			var pp: Vector2 = pelota.pos + Vector2(0, extra)
+			draw_circle(pp, BR + 4, Color(1, 1, 1, (1.0 - luz_evento) * 0.25))
+			draw_arc(pp, BR + 2, 0, TAU, 24, Color(1, 1, 1, (1.0 - luz_evento) * 0.8), 2)
+	if evento == "doble":   # cartelito fijo mientras dura
+		var x := W / 2.0 - 70
+		var y := 100.0
+		draw_rect(Rect2(x, y, 140, 30), Color(0.9, 0.15, 0.1, 0.9))
+		draw_string(fuente, Vector2(x, y + 22), "GOL x2  %d\"" % ceili(evento_t), HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color.WHITE)
+	elif evento == "pinchada":
+		var x := W / 2.0 - 120
+		var y := 100.0
+		draw_rect(Rect2(x, y, 240, 30), Color(0.1, 0.1, 0.1, 0.85))
+		draw_string(fuente, Vector2(x, y + 22), "PELOTA PINCHADA  %d\"" % ceili(evento_t), HORIZONTAL_ALIGNMENT_CENTER, 240, 16, Color(1, 0.85, 0.3))
