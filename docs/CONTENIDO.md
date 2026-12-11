@@ -46,10 +46,10 @@ Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el c�
 `assets/cancha/tribuna.png` y `tribuna2.png` (por ahora sin público). Cada estadio usa una según su número. En `TRIBUNAS` (`partido.gd`) va, por cada imagen, la ruta y el borde de arriba y de abajo del cartel largo en píxeles de la imagen: el de abajo se pega al borde de atrás de la cancha y sobre el cartel pasa la publicidad. Se escala para cubrir todo el ancho y llegar hasta arriba de la pantalla. Para sumar otra tribuna: agregar la imagen (recortada hasta el borde de abajo del cartel) y una línea en `TRIBUNAS`. Se aclara de día y se calienta al atardecer.
 
 ## Arco y pelota
-- `assets/arco/red.png`: el arco completo (red y caños), ya preparado como **arco izquierdo**: el palo delantero queda hacia la cancha y la red sale hacia afuera. Se dibuja atrás de los jugadores.
-- `assets/arco/palo.png`: solo el palo delantero (mismo tamaño y posición), recortado de la misma imagen; se dibuja adelante de los jugadores.
-- El arco derecho es el izquierdo espejado. Se ubica con el palo de atrás sobre la línea de fondo, a la altura del área chica (`ARCO_ATRAS_DESTINO`), y el pie del palo delantero `ARCO_ADELANTE` (45 px) por debajo de la línea de juego. Escala `ARCO_ESCALA` = 0,3. Medidas de la imagen en `partido.gd` (`ARCO_ATRAS_X`, `ARCO_PIE_DELANTERO`).
-- La colisión: travesaño en `TRAVESANO` (168 px arriba del piso, igual que el dibujo) desde el borde hasta el palo delantero; es gol al cruzar `ARCO_ANCHO` (100 px del borde) por debajo del travesaño.
+- `assets/arco/red.png`: el arco completo tal cual la imagen original (es el **arco izquierdo**; el derecho se espeja). Se dibuja atrás de los jugadores.
+- `assets/arco/palo.png`: solo el marco de adelante (los caños más cercanos a la cámara), mismo tamaño y posición; se dibuja adelante de los jugadores.
+- Ubicación: el centro de la boca del arco (entre el palo cercano y el lejano, `ARCO_BOCA` en píxeles de la imagen) va en la línea de gol (`ARCO_ANCHO`, 85 px del borde) a la altura de la línea de juego. Escala `ARCO_ESCALA` = 0,17.
+- Colisión: travesaño en `TRAVESANO` (168 px arriba del piso); es gol al cruzar `ARCO_ANCHO` por debajo del travesaño.
 - `assets/pelota/pelota.png`: la pelota, gira por código.
 - Si se borran, se dibujan por código como antes.
 

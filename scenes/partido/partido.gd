@@ -6,7 +6,7 @@ extends Node2D
 const W := 1152.0
 const H := 648.0
 const SUELO := 510.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
-const ARCO_ANCHO := 100.0       # la línea de gol está a esta distancia del borde (entre los dos palos del dibujo)
+const ARCO_ANCHO := 85.0        # la línea de gol (centro de la boca del arco dibujado) está a esta distancia del borde
 const TRAVESANO := SUELO - 168.0   # altura (y) del travesaño (coincide con el del dibujo del arco)
 const GRAVEDAD := 1900.0        # para los jugadores
 const GRAV_PELOTA := 1050.0     # la pelota flota un poco más
@@ -369,7 +369,7 @@ func _pelota_bordes(p: Dictionary):
 
 func _pelota_arcos(p: Dictionary):
 	# travesaños: segmentos con grosor que van del fondo de la red hasta el palo
-	for seg in [[Vector2(0, TRAVESANO), Vector2(ARCO_ANCHO + 60, TRAVESANO)], [Vector2(W - ARCO_ANCHO - 60, TRAVESANO), Vector2(W, TRAVESANO)]]:
+	for seg in [[Vector2(0, TRAVESANO), Vector2(ARCO_ANCHO + 20, TRAVESANO)], [Vector2(W - ARCO_ANCHO - 20, TRAVESANO), Vector2(W, TRAVESANO)]]:
 		var cerca := Geometry2D.get_closest_point_to_segment(p.pos, seg[0], seg[1])
 		var d: Vector2 = p.pos - cerca
 		var dist := d.length()
@@ -919,21 +919,17 @@ func _elegir_cancha():
 	CESPED = c[3]
 var CANCHA_Y_DESTINO := 0.0
 
-## Arco dibujado (assets/arco), ya preparado como arco izquierdo: red.png es el arco completo
-## (atrás de los jugadores) y palo.png es solo el palo delantero (adelante de los jugadores).
-## Medidas en la imagen (760×1024): palo delantero en x=492 con el pie en y=982, palo de atrás
-## en x=101,5 con el pie en y=789, travesaño en y=272. Se ubica con el palo de atrás sobre la
-## línea de fondo y el pie del delantero ARCO_ADELANTE por debajo de la línea de juego.
-const ARCO_ESCALA := 0.3
-const ARCO_ATRAS_X := 101.5
-const ARCO_ATRAS_DESTINO := 40.0
-const ARCO_PIE_DELANTERO := 982.0
-const ARCO_ADELANTE := 45.0
+## Arco dibujado (assets/arco), tal cual la imagen = arco izquierdo (el derecho se espeja).
+## red.png: el arco completo, atrás de los jugadores. palo.png: solo el marco de adelante
+## (los caños más cercanos a la cámara), adelante de los jugadores.
+## Medidas en la imagen (1024×1536): boca del arco entre el palo cercano (x=626, pie y=1427) y
+## el lejano (x=791, pie y=1159); su centro (708,5; 1293) se ubica en (ARCO_ANCHO, SUELO).
+const ARCO_ESCALA := 0.17
+const ARCO_BOCA := Vector2(708.5, 1293.0)
 
 func _arco_rect(tex: Texture2D) -> Rect2:
-	var ox := ARCO_ATRAS_DESTINO - ARCO_ATRAS_X * ARCO_ESCALA
-	var oy := SUELO + ARCO_ADELANTE - ARCO_PIE_DELANTERO * ARCO_ESCALA
-	return Rect2(ox, oy, tex.get_width() * ARCO_ESCALA, tex.get_height() * ARCO_ESCALA)
+	var o := Vector2(ARCO_ANCHO, SUELO) - ARCO_BOCA * ARCO_ESCALA
+	return Rect2(o, Vector2(tex.get_width(), tex.get_height()) * ARCO_ESCALA)
 
 func _dibujar_arco(lado: int, frente: bool):
 	var tex: Texture2D = tex_palo if frente else tex_red
