@@ -16,6 +16,13 @@ const BOTIN_R := 15.0
 const CUERPO_R := 24.0
 const VEL_CAMINAR := 340.0
 const VEL_SALTO := 760.0
+## Localía (siempre activa): el local tiene la hinchada a favor.
+const LOCAL_CARGA_PODER := 1.3     # la barra de poder se llena un 30 % más rápido
+const LOCAL_FISICO := 1.05         # 5 % más de velocidad, salto y fuerza de patada
+const LOCAL_DIFICULTAD := 0.1      # si el local es la PC, juega un poco mejor
+const VISITA_DIFICULTAD := -0.05   # y de visitante, un poco peor
+const SILBIDO_PODER := 0.05        # cuánto le baja la barra al visitante cada silbido
+const SILBIDO_ZONA := 380.0        # distancia al arco local en la que lo silban
 const FUERZA_PATADA := 690.0
 const DURACION_PATADA := 0.22
 const CARGA_PODER := 0.07       # por segundo
@@ -147,7 +154,9 @@ func _nuevo_jugador(indice: int, lado: int, cpu: bool, eq: Vector2i) -> Dictiona
 		indice = indice, nombre = Partida.JUGADORES[indice][1], tex = tex,
 		lado = lado,            # 1 = arranca a la izquierda y ataca el arco derecho
 		cpu = cpu, pos = Vector2(), vel = Vector2(), en_piso = true,
-		sprite = _cargar_sprite(equipo), paso = 0.0,
+		sprite = _cargar_sprite(equipo), paso = 0.0, silbido_t = 0.0,
+		local = (lado == 1) == Partida.jugador_es_local(),
+		fisico = LOCAL_FISICO if (lado == 1) == Partida.jugador_es_local() else 1.0,
 		patada_t = -1.0, pego = false, goles = 0, poder = 0.0, poder_listo = false,
 		mareado = 0.0, ant = {}, ia = {objetivo = 0.0, pensar = 0.0, saltar = false, patear = false},
 		color = Color(equipo.c1), color2 = Color(equipo.c2), equipo = equipo,
@@ -267,11 +276,11 @@ func _mover_jugadores(dt: float, control: bool):
 		var ant: Dictionary = j.ant
 		var dir := int(ctl.der) - int(ctl.izq)
 		var agarre := 5.0 if clima in [1, 4] else 14.0       # en la lluvia los botines patinan
-		var vel_max := VEL_CAMINAR * (0.82 if clima == 2 else 1.0)   # en la nieve cuesta correr
+		var vel_max: float = VEL_CAMINAR * (0.82 if clima == 2 else 1.0) * j.fisico   # en la nieve cuesta correr
 		j.paso += absf(j.vel.x) * dt
 		j.vel.x = lerpf(j.vel.x, dir * vel_max, minf(1.0, dt * (agarre if j.en_piso else 7.0)))
 		if ctl.salto and not ant.get("salto", false) and j.en_piso:
-			j.vel.y = -VEL_SALTO
+			j.vel.y = -VEL_SALTO * j.fisico
 			j.en_piso = false
 		if ctl.patada and not ant.get("patada", false) and j.patada_t < 0.0 and sin_patear <= 0.0:
 			j.patada_t = 0.0
@@ -285,7 +294,8 @@ func _mover_jugadores(dt: float, control: bool):
 			if j.patada_t > DURACION_PATADA * 1.6:
 				j.patada_t = -1.0
 		if estado == "juego" and Partida.poder_activo():
-			j.poder = minf(1.0, j.poder + CARGA_PODER * dt)
+			j.poder = minf(1.0, j.poder + CARGA_PODER * dt * (LOCAL_CARGA_PODER if j.local else 1.0))
+		j.silbido_t = maxf(0.0, j.silbido_t - dt)
 		j.vel.y += GRAVEDAD * dt
 		j.pos += j.vel * dt
 		_limitar_jugador(j)
@@ -462,7 +472,7 @@ func _patear(p: Dictionary, j: Dictionary, k: int):
 		return
 	var altura := clampf((j.pos.y + R - p.pos.y) / 90.0, -0.3, 1.0)   # pelota alta = sale más plana
 	var dir := Vector2(j.lado, -0.62 + altura * 0.35).normalized()
-	p.vel = dir * FUERZA_PATADA + Vector2(j.vel.x * 0.4, 0)
+	p.vel = dir * FUERZA_PATADA * j.fisico + Vector2(j.vel.x * 0.4, 0)
 	p.fuego = false
 	p.ultimo = k
 	_tocar(k)
@@ -471,7 +481,15 @@ func _patear(p: Dictionary, j: Dictionary, k: int):
 
 func _tocar(k: int):
 	pelota.ultimo = k
-	jugadores[k].poder = minf(1.0, jugadores[k].poder + CARGA_TOQUE)
+	var j: Dictionary = jugadores[k]
+	j.poder = minf(1.0, j.poder + CARGA_TOQUE)
+	# la hinchada local silba al visitante cuando toca la pelota cerca del arco local
+	if not j.local and j.silbido_t <= 0.0:
+		var arco_local := 0.0 if jugadores[1 - k].lado == 1 else W
+		if absf(pelota.pos.x - arco_local) < SILBIDO_ZONA:
+			j.poder = maxf(0.0, j.poder - SILBIDO_PODER - CARGA_TOQUE)
+			j.silbido_t = 1.0
+			_sonar("silbido", 0.5)
 
 func _revisar_gol(p: Dictionary):
 	if p.pos.y < TRAVESANO:
@@ -559,7 +577,7 @@ func _unhandled_input(ev: InputEvent):
 # ---------------------------------------------------------------- IA
 
 func _ia(j: Dictionary, otro: Dictionary, dt: float) -> Dictionary:
-	var dif := Partida.dificultad()
+	var dif: float = clampf(Partida.dificultad() + (LOCAL_DIFICULTAD if j.local else VISITA_DIFICULTAD), 0.05, 1.0)
 	var p := pelota
 	var s: float = j.lado                       # hacia dónde ataca
 	var ia: Dictionary = j.ia
@@ -733,6 +751,7 @@ func _armar_sonidos():
 	sonidos.pique = hacer.call(0.07, func(x, f): return sin(x * TAU * 90) * pow(1.0 - f, 3) * 0.6)
 	sonidos.palo = hacer.call(0.35, func(x, f): return (sin(x * TAU * 880) * 0.5 + sin(x * TAU * 1320) * 0.3) * pow(1.0 - f, 3))
 	sonidos.silbato = hacer.call(0.55, func(x, f): return sin(x * TAU * (2900 + sin(x * TAU * 32) * 180)) * 0.35 * minf(1.0, (1.0 - f) * 6) * minf(1.0, f * 30))
+	sonidos.silbido = hacer.call(0.7, func(x, f): return (sin(x * TAU * lerpf(1900, 1300, f)) * 0.4 + randf_range(-0.15, 0.15)) * minf(1.0, f * 10) * (1.0 - f))
 	sonidos.poder = hacer.call(0.4, func(x, f): return sin(x * TAU * lerpf(300, 1200, f)) * 0.4 * (1.0 - f))
 	sonidos.fuego = hacer.call(0.5, func(x, f): return (randf_range(-1, 1) * 0.6 + sin(x * TAU * 70) * 0.4) * pow(1.0 - f, 1.5))
 	# la tribuna: ruido que crece y se apaga
@@ -1019,6 +1038,11 @@ func _dibujar_pelota():
 	draw_arc(p.pos, BR, 0, TAU, 24, Color("1d1d1d"), 2)
 
 func _dibujar_jugador(j: Dictionary):
+	if j.silbido_t > 0.0:   # la hinchada local lo silba
+		var a: float = clampf(j.silbido_t * 2, 0, 1)
+		var y: float = j.pos.y - R - 30 - (1.0 - j.silbido_t) * 25
+		draw_string_outline(fuente, Vector2(j.pos.x - 60, y), "¡FIUUU!", HORIZONTAL_ALIGNMENT_CENTER, 120, 16, 4, Color(0, 0, 0, a))
+		draw_string(fuente, Vector2(j.pos.x - 60, y), "¡FIUUU!", HORIZONTAL_ALIGNMENT_CENTER, 120, 16, Color(1, 0.85, 0.3, a))
 	var spr: Texture2D = j.sprite
 	if spr:
 		var c := _cuadro(j)
@@ -1105,6 +1129,8 @@ func _dibujar_marcador():
 		var j: Dictionary = jugadores[k]
 		var e := 46.0 * f
 		Escudo.dibujar(self, Rect2(Vector2(o.x + MARC_ESCUDO[k] * esc - e / 2, cy - e / 2), Vector2(e, e)), j.equipo)
+		if j.local:
+			_texto_hud(Vector2(o.x + MARC_ESCUDO[k] * esc - 30, cy + e / 2 + 12), "LOCAL", 60, 10, Estilo.ORO)
 		var nom: String = j.equipo.nombre.to_upper()
 		var x0: float = o.x + MARC_NOMBRE[k][0] * esc
 		var ancho: float = (MARC_NOMBRE[k][1] - MARC_NOMBRE[k][0]) * esc

@@ -223,6 +223,14 @@ func mi_partido() -> Array:
 		if p[1] == torneo.mio: return [p[0], false]
 	return []
 
+## ¿El jugador 1 juega de local? En los torneos lo decide el fixture; en amistosos y partidos
+## rápidos el jugador 1 siempre es local.
+func jugador_es_local() -> bool:
+	if modo in [Modo.LIGA, Modo.COPA]:
+		var mp := mi_partido()
+		return mp.is_empty() or mp[1]
+	return true
+
 func _preparar_partido_torneo():
 	var mp := mi_partido()
 	if mp.is_empty():
@@ -252,8 +260,11 @@ func _goles(media: float) -> int:   # Poisson
 		p *= randf()
 	return n
 
+## El primero de cada cruce/partido es el local: suma LOCALIA_SIMULADA de fuerza.
+const LOCALIA_SIMULADA := 0.4
+
 func _simular(a: Vector2i, b: Vector2i) -> Array:
-	var fa := _fuerza(a)
+	var fa := _fuerza(a) + LOCALIA_SIMULADA
 	var fb := _fuerza(b)
 	return [_goles(clampf(1.3 + (fa - fb) * 0.45, 0.2, 4.0)), _goles(clampf(1.3 + (fb - fa) * 0.45, 0.2, 4.0))]
 

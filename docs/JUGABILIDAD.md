@@ -33,6 +33,18 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 - El rival que la toca queda **mareado** 1,3 s (sin control, con estrellitas).
 - Se puede desactivar en los ajustes del amistoso.
 
+## Localía (siempre activa)
+El local tiene la hinchada a favor. Quién es local: en la liga y la copa, el que figura primero en el fixture/cruce; en amistosos y partidos rápidos, el jugador 1. En el marcador dice "LOCAL" debajo de su escudo.
+| Ventaja | Detalle (`partido.gd`) |
+|---|---|
+| Barra de poder | se llena un 30 % más rápido (`LOCAL_CARGA_PODER`) |
+| Silbidos | si el visitante toca la pelota a menos de 380 px del arco local, la tribuna lo silba ("¡FIUUU!") y su barra de poder baja (`SILBIDO_PODER`), como mucho una vez por segundo |
+| Físico | 5 % más de velocidad, salto y fuerza de patada (`LOCAL_FISICO`) |
+| PC | de local juega con +0,1 de dificultad y de visitante con −0,05 |
+| Simulación | en los partidos simulados de liga y copa el local suma fuerza (`LOCALIA_SIMULADA` en `partida.gd`) |
+
+Medido con `--demo` (PC contra PC): el local hizo el 56 % de los goles (37 contra 29 en ocho partidos).
+
 ## Saque
 - Al arrancar, la pelota cae en el medio. Después de un gol, cae delante del que lo recibió, en su mitad.
 - Durante 0,9 s (`SAQUE_SIN_PATEAR`) nadie puede patear: solo moverse y cabecear. Evita los goles directos desde el saque.
