@@ -626,7 +626,7 @@ func _mover_jugadores(dt: float, control: bool):
 		if estado == "juego" and Partida.poder_activo():
 			j.poder = minf(1.0, j.poder + CARGA_PODER * dt * (LOCAL_CARGA_PODER if j.local else 1.0))
 		j.silbido_t = maxf(0.0, j.silbido_t - dt)
-		j.vel.y += GRAVEDAD * dt
+		j.vel.y += GRAVEDAD * (LUNAR_GRAV if evento == "lunar" else 1.0) * dt
 		j.pos += j.vel * dt
 		_limitar_jugador(j)
 	_choque_jugadores()
@@ -638,6 +638,10 @@ func _limitar_jugador(j: Dictionary):
 		j.vel.y = 0.0
 		j.en_piso = true
 	j.pos.x = clampf(j.pos.x, R, W - R)
+	var techo := -extra + CABEZA.y + 8   # la cabeza no se sale de la ventana (pasa con la gravedad lunar)
+	if j.pos.y < techo:
+		j.pos.y = techo
+		j.vel.y = maxf(j.vel.y, 0.0)
 	# los arcos: por arriba del travesaño no se entra; por abajo, la cabeza choca con el travesaño
 	for lado in [-1, 1]:
 		var adentro: bool = j.pos.x < ARCO_ANCHO + R if lado == -1 else j.pos.x > W - ARCO_ANCHO - R
@@ -688,7 +692,7 @@ func _mover_pelota(dt: float):
 	var h := dt / pasos
 	for i in pasos:
 		if not p.fuego:
-			p.vel.y += GRAV_PELOTA * pelota_def[4] * (1.35 if evento == "pinchada" else 1.0) * h
+			p.vel.y += GRAV_PELOTA * pelota_def[4] * (1.35 if evento == "pinchada" else (LUNAR_GRAV if evento == "lunar" else 1.0)) * h
 			p.vel.x *= 1.0 - ROCE_AIRE * h   # el aire la frena un poco
 			if p.pos.y < SUELO - BR - 4:
 				p.vel.x += viento * h
@@ -2456,7 +2460,9 @@ const EVENTOS := {
 	tension = ["¡BAJA TENSIÓN!", "Las luces no aguantan", 9.0],
 	pinchada = ["¡SE PINCHÓ LA PELOTA!", "No pica y pesa una tonelada", 10.0],
 	doble = ["¡GOL DOBLE!", "Los goles valen 2", 15.0],
+	lunar = ["¡GRAVEDAD LUNAR!", "Saltos altísimos y la pelota flota", 12.0],
 }
+const LUNAR_GRAV := 0.4     # gravedad (jugadores y pelota) durante la gravedad lunar
 var evento := ""            # el que está pasando ahora ("" = ninguno)
 var evento_t := 0.0         # cuánto le queda
 var proximo_evento := randf_range(8.0, 14.0)
@@ -2479,6 +2485,7 @@ func _mover_eventos(dt: float):
 				"apagon", "tension": _mostrar_cartel("¡VOLVIÓ LA LUZ!", "", 1.2)
 				"pinchada": _mostrar_cartel("¡PELOTA NUEVA!", "", 1.2)
 				"doble": _mostrar_cartel("SE TERMINÓ EL GOL DOBLE", "", 1.2)
+				"lunar": _mostrar_cartel("¡VOLVIÓ LA GRAVEDAD!", "", 1.2)
 			evento = ""
 			proximo_evento = randf_range(EVENTO_CADA.x, EVENTO_CADA.y)
 	# luz: el corte titila al irse y al volver; la baja tensión parpadea todo el rato
@@ -2508,6 +2515,12 @@ func _dibujar_evento():
 		var y := 100.0
 		draw_rect(Rect2(x, y, 140, 30), Color(0.9, 0.15, 0.1, 0.9))
 		draw_string(fuente, Vector2(x, y + 22), "GOL x2  %d\"" % ceili(evento_t), HORIZONTAL_ALIGNMENT_CENTER, 140, 18, Color.WHITE)
+	elif evento == "lunar":
+		draw_rect(Rect2(-margen_x - 20, 0, W + 2 * margen_x + 40, H + extra + 200), Color(0.35, 0.3, 0.75, 0.12))
+		var x := W / 2.0 - 120
+		var y := 100.0
+		draw_rect(Rect2(x, y, 240, 30), Color(0.25, 0.2, 0.55, 0.9))
+		draw_string(fuente, Vector2(x, y + 22), "GRAVEDAD LUNAR  %d\"" % ceili(evento_t), HORIZONTAL_ALIGNMENT_CENTER, 240, 16, Color(0.85, 0.9, 1.0))
 	elif evento == "pinchada":
 		var x := W / 2.0 - 120
 		var y := 100.0

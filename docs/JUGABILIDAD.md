@@ -233,3 +233,4 @@ Cada 14 a 24 segundos (el primero entre 8 y 14) pasa un evento al azar, de a uno
 | Baja tensión | 9 s | Las luces parpadean y bajan a ratos |
 | Pelota pinchada | 10 s | Pica 75 % menos, pesa 35 % más, rueda menos, la patada sale 40 % más floja; se dibuja chata |
 | Gol doble | 15 s | Los goles valen 2; cartel "GOL x2" con cuenta regresiva |
+| Gravedad lunar | 12 s | Gravedad al 40 % para jugadores y pelota: el salto pasa de ~164 a ~416 px y la pelota tarda 2,5 veces más en subir. Prueba: `tools/prueba_lunar.gd` |
