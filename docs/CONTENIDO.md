@@ -29,7 +29,8 @@ En `data/equipos.json`, cada división tiene `"visible": true/false`. En la vers
    python3 tools/procesar_jugador.py hoja.png azul_blanco
    ```
    Recorta los 21 cuadros, borra sombra y destello, los alinea por la cabeza y guarda `assets/jugadores/azul_blanco.png`.
-3. Todos los equipos con `"kit": "azul_blanco"` pasan a usarlo. Para que dos combinaciones compartan jugador (por ejemplo negro y amarillo con amarillo y negro), poné el mismo `kit` en el JSON.
+3. Todos los equipos con `"kit": "azul_blanco"` pasan a usarlo.
+4. **Jugador propio de un club** (tiene prioridad sobre el genérico): `python3 tools/procesar_jugador.py hoja.png equipos/river_plate` → `assets/jugadores/equipos/river_plate.png` (el nombre es el `id` del equipo en el JSON). Para que dos combinaciones compartan jugador (por ejemplo negro y amarillo con amarillo y negro), poné el mismo `kit` en el JSON.
 
 Lista de lo que falta: [JUGADORES_FALTANTES.md](JUGADORES_FALTANTES.md).
 

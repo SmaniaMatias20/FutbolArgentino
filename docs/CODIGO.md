@@ -49,7 +49,7 @@ godot --path . res://scenes/partido/partido.tscn -- --demo --clima=4 --horario=0
 ```
 
 ### Jugador dibujado
-`assets/jugadores/<kit>.png`: tira de 21 cuadros de 150×150, cabeza centrada en (75, 52,5). `_cuadro(j)` elige el cuadro:
+`_cargar_sprite(equipo)` busca `assets/jugadores/equipos/<id>.png` y, si no está, `assets/jugadores/<kit>.png`. Formato: tira de 21 cuadros de 150×150, cabeza centrada en (75, 52,5). `_cuadro(j)` elige el cuadro:
 | Cuadros | Uso |
 |---|---|
 | 0 | quieto |

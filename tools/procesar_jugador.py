@@ -42,7 +42,8 @@ def limpiar(f, patada):
         # destello: manchas amarillas/naranjas que tocan el fondo (las franjas de la camiseta no)
         hsv=np.array(Image.fromarray(a[:,:,:3]).convert('HSV')).astype(int)
         hue,sat,val=hsv[:,:,0]*360//255,hsv[:,:,1],hsv[:,:,2]
-        amar=(al>20)&(((r>170)&(g>90)&(b<120)&(r-b>90))|((hue>=40)&(hue<=110)&(sat>100)&(val>140)))
+        # cualquier mancha clara (destello de cualquier color): el cuerpo tiene contorno negro, el destello no
+        amar=(al>20)&(val>110)
         lab,n=nd.label(amar)
         fondo=al<20
         for i in range(1,n+1):
@@ -67,6 +68,12 @@ def procesar(hoja, kit):
     frames=[]
     for ri,(y0,y1) in enumerate(filas(al)):
         cols=[c for c in bandas(al[y0:y1].any(0)) if c[1]-c[0]>60]
+        n=[8,7,6][ri]
+        while len(cols)<n:   # dos cuadros pegados (pelo largo): partir el más ancho donde hay menos dibujo
+            w=max(range(len(cols)),key=lambda i:cols[i][1]-cols[i][0]); c0,c1=cols[w]
+            cnt=al[y0:y1,c0:c1].sum(0); m=len(cnt)//4
+            corte=c0+m+int(np.argmin(cnt[m:len(cnt)-m]))
+            cols[w:w+1]=[(c0,corte),(corte,c1)]
         for c0,c1 in cols[:[8,7,6][ri]]:
             f=limpiar(im[y0:y1,c0:c1], ri==2)
             ax,ay=ancla(f)

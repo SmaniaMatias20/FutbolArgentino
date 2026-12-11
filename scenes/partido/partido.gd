@@ -129,7 +129,7 @@ func _nuevo_jugador(indice: int, lado: int, cpu: bool, eq: Vector2i) -> Dictiona
 		indice = indice, nombre = Partida.JUGADORES[indice][1], tex = tex,
 		lado = lado,            # 1 = arranca a la izquierda y ataca el arco derecho
 		cpu = cpu, pos = Vector2(), vel = Vector2(), en_piso = true,
-		sprite = _cargar_sprite(equipo.get("kit", "")), paso = 0.0,
+		sprite = _cargar_sprite(equipo), paso = 0.0,
 		patada_t = -1.0, pego = false, goles = 0, poder = 0.0, poder_listo = false,
 		mareado = 0.0, ant = {}, ia = {objetivo = 0.0, pensar = 0.0, saltar = false, patear = false},
 		color = Color(equipo.c1), color2 = Color(equipo.c2), equipo = equipo,
@@ -141,13 +141,15 @@ const CUADRO := 150.0
 const CABEZA := Vector2(75, 52.5)
 static var _sprites := {}
 
-func _cargar_sprite(kit: String) -> Texture2D:
-	if kit == "":
-		return null
-	if not _sprites.has(kit):
-		var ruta := "res://assets/jugadores/%s.png" % kit
-		_sprites[kit] = load(ruta) if ResourceLoader.exists(ruta) else null
-	return _sprites[kit]
+## Primero el jugador propio del club (assets/jugadores/equipos/<id>.png);
+## si no tiene, el genérico de sus colores (assets/jugadores/<kit>.png).
+func _cargar_sprite(equipo: Dictionary) -> Texture2D:
+	for ruta in ["res://assets/jugadores/equipos/%s.png" % equipo.id, "res://assets/jugadores/%s.png" % equipo.get("kit", "")]:
+		if not _sprites.has(ruta):
+			_sprites[ruta] = load(ruta) if ResourceLoader.exists(ruta) else null
+		if _sprites[ruta]:
+			return _sprites[ruta]
+	return null
 
 func _cuadro(j: Dictionary) -> int:
 	if j.patada_t >= 0.0:

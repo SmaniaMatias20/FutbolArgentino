@@ -43,7 +43,7 @@ En celular aparecen botones táctiles; tocar el marcador pausa.
 | [docs/JUGABILIDAD.md](docs/JUGABILIDAD.md) | Reglas, números de la física, clima, IA, liga y copa |
 | [docs/CODIGO.md](docs/CODIGO.md) | Cómo está armado el código: escenas, scripts y flujo |
 | [docs/CONTENIDO.md](docs/CONTENIDO.md) | Cómo agregar equipos, jugadores dibujados, escudos, divisiones, estadios |
-| [docs/JUGADORES_FALTANTES.md](docs/JUGADORES_FALTANTES.md) | Qué jugadores (combinaciones de colores) faltan dibujar |
+| [docs/JUGADORES_FALTANTES.md](docs/JUGADORES_FALTANTES.md) | Jugadores dibujados (propios de cada club y genéricos por colores) y cuáles faltan |
 
 ## Estructura
 ```
@@ -55,7 +55,7 @@ scenes/torneo/torneo.gd     tabla de la liga / cruces de la copa y próximo part
 scenes/torneo/armar_copa.gd elegir los participantes de la Copa Argentina
 scenes/partido/partido.gd   el partido: física, IA, clima, dibujo, HUD, sonido, pausa y final
 scenes/ui/                  estilo de menús, escudo genérico, grilla de equipos
-assets/jugadores/           jugadores dibujados por combinación de colores (kit)
+assets/jugadores/           jugadores genéricos por colores (kit); equipos/ tiene los propios de cada club
 assets/arco/, assets/pelota/ arco (red atrás y palo adelante) y pelota
 assets/retratos/            caras de los personajes (de Combate Argentino)
 assets/escudos/             (opcional) escudos propios: <id>.png de 128×128
