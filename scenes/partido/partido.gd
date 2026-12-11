@@ -986,6 +986,25 @@ func _dibujar_carteles_publicidad(y: float, alto: float):
 		_cartel_en(actual, hueco, 1.0 - fundido)
 		if fundido > 0.0:
 			_cartel_en(siguiente, hueco, fundido)
+		# detrás del arco de ese lado el cartel sigue: otro cartel, cortado justo en el borde
+		var costado := Rect2(0, hueco.position.y, x0, hueco.size.y) if i == 0 else Rect2(hueco.end.x + 3, hueco.position.y, W - hueco.end.x - 3, hueco.size.y)
+		var otro_a: Texture2D = carteles[(ciclo * 2 + i + 2) % n]
+		var otro_b: Texture2D = carteles[((ciclo + 1) * 2 + i + 2) % n]
+		_cartel_cortado(otro_a, costado, hueco.size, i == 0, 1.0 - fundido)
+		if fundido > 0.0:
+			_cartel_cortado(otro_b, costado, hueco.size, i == 0, fundido)
+
+## Dibuja solo un pedazo de un cartel de tamaño completo `tam`: el final (si es el costado
+## izquierdo, como si el cartel siguiera hacia afuera de la pantalla) o el principio (costado derecho).
+func _cartel_cortado(tex: Texture2D, zona: Rect2, tam: Vector2, final: bool, a: float):
+	if zona.size.x <= 1:
+		return
+	var esc := tex.get_width() / tam.x
+	var w := zona.size.x * esc
+	var h := minf(tex.get_height(), tam.y * esc)
+	var y0 := (tex.get_height() - h) / 2
+	var origen := Rect2(tex.get_width() - w if final else 0.0, y0, w, h)
+	draw_texture_rect_region(tex, zona, origen, Color(1, 1, 1, a))
 
 func _cartel_en(tex: Texture2D, hueco: Rect2, a: float):
 	var asp := float(tex.get_width()) / tex.get_height()
