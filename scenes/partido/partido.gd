@@ -600,6 +600,10 @@ func _mover_jugadores(dt: float, control: bool):
 		if control and j.mareado <= 0.0:
 			ctl = _ia(j, jugadores[1 - k], dt) if j.cpu else _leer_controles(k)
 		j.mareado = maxf(0.0, j.mareado - dt)
+		if evento == "invertidos" and control and (not j.cpu or evento_t > EVENTOS.invertidos[2] - INVERTIDOS_CPU):
+			var izq: bool = ctl.izq   # izquierda y derecha dadas vuelta (la PC se acostumbra enseguida)
+			ctl.izq = ctl.der
+			ctl.der = izq
 		var ant: Dictionary = j.ant
 		var dir := int(ctl.der) - int(ctl.izq)
 		if dir != 0:
@@ -2461,7 +2465,9 @@ const EVENTOS := {
 	pinchada = ["¡SE PINCHÓ LA PELOTA!", "No pica y pesa una tonelada", 10.0],
 	doble = ["¡GOL DOBLE!", "Los goles valen 2", 15.0],
 	lunar = ["¡GRAVEDAD LUNAR!", "Saltos altísimos y la pelota flota", 12.0],
+	invertidos = ["¡CONTROLES INVERTIDOS!", "Izquierda es derecha y derecha es izquierda", 10.0],
 }
+const INVERTIDOS_CPU := 2.5   # segundos que tarda la PC en acostumbrarse a los controles invertidos
 const LUNAR_GRAV := 0.4     # gravedad (jugadores y pelota) durante la gravedad lunar
 var evento := ""            # el que está pasando ahora ("" = ninguno)
 var evento_t := 0.0         # cuánto le queda
@@ -2486,6 +2492,7 @@ func _mover_eventos(dt: float):
 				"pinchada": _mostrar_cartel("¡PELOTA NUEVA!", "", 1.2)
 				"doble": _mostrar_cartel("SE TERMINÓ EL GOL DOBLE", "", 1.2)
 				"lunar": _mostrar_cartel("¡VOLVIÓ LA GRAVEDAD!", "", 1.2)
+				"invertidos": _mostrar_cartel("¡CONTROLES NORMALES!", "", 1.2)
 			evento = ""
 			proximo_evento = randf_range(EVENTO_CADA.x, EVENTO_CADA.y)
 	# luz: el corte titila al irse y al volver; la baja tensión parpadea todo el rato
@@ -2521,6 +2528,20 @@ func _dibujar_evento():
 		var y := 100.0
 		draw_rect(Rect2(x, y, 240, 30), Color(0.25, 0.2, 0.55, 0.9))
 		draw_string(fuente, Vector2(x, y + 22), "GRAVEDAD LUNAR  %d\"" % ceili(evento_t), HORIZONTAL_ALIGNMENT_CENTER, 240, 16, Color(0.85, 0.9, 1.0))
+	elif evento == "invertidos":
+		var x := W / 2.0 - 130
+		var y := 100.0
+		draw_rect(Rect2(x, y, 260, 30), Color(0.55, 0.1, 0.5, 0.9))
+		draw_string(fuente, Vector2(x, y + 22), "◀▶ INVERTIDOS  %d\"" % ceili(evento_t), HORIZONTAL_ALIGNMENT_CENTER, 260, 16, Color.WHITE)
+		for j in jugadores:   # flechitas que giran sobre la cabeza de los afectados
+			if j.cpu and evento_t <= EVENTOS.invertidos[2] - INVERTIDOS_CPU:
+				continue
+			var c: Vector2 = j.pos + desplazo + Vector2(0, -CABEZA.y - 18)
+			for i in 2:
+				var a := t * 5 + PI * i
+				draw_arc(c, 16, a, a + 2.2, 12, Color(1, 0.4, 0.9, 0.95), 3)
+				var punta := c + Vector2(cos(a + 2.2), sin(a + 2.2)) * 16
+				draw_circle(punta, 4, Color(1, 0.4, 0.9, 0.95))
 	elif evento == "pinchada":
 		var x := W / 2.0 - 120
 		var y := 100.0
