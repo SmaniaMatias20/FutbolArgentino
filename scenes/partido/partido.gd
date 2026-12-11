@@ -968,7 +968,8 @@ func _dibujar_carteles_publicidad(y: float, alto: float):
 	var resto := fmod(t, CARTEL_SEGUNDOS)
 	var fundido := clampf((resto - (CARTEL_SEGUNDOS - CARTEL_FUNDIDO)) / CARTEL_FUNDIDO, 0.0, 1.0)
 	for i in 2:
-		var hueco := Rect2(i * W / 2 + 6, y - alto * 0.1, W / 2 - 12, alto * 1.2)
+		# rellenan el cartel gris: cada uno ocupa media franja, dentro del borde
+		var hueco := Rect2(i * W / 2 + (8 if i == 0 else 2), y + alto * 0.07, W / 2 - 10, alto * 0.86)
 		var actual: Texture2D = carteles[(ciclo * 2 + i) % n]
 		var siguiente: Texture2D = carteles[((ciclo + 1) * 2 + i) % n]
 		_cartel_en(actual, hueco, 1.0 - fundido)
@@ -976,11 +977,17 @@ func _dibujar_carteles_publicidad(y: float, alto: float):
 			_cartel_en(siguiente, hueco, fundido)
 
 func _cartel_en(tex: Texture2D, hueco: Rect2, a: float):
-	var asp := float(tex.get_width()) / tex.get_height()
-	var tam := Vector2(hueco.size.y * asp, hueco.size.y)
-	if tam.x > hueco.size.x:
-		tam = Vector2(hueco.size.x, hueco.size.x / asp)
-	draw_texture_rect(tex, Rect2(hueco.get_center() - tam / 2, tam), false, Color(1, 1, 1, a))
+	# llena el hueco; si sobra imagen, se recorta parejo arriba y abajo (o a los costados)
+	var asp_t := float(tex.get_width()) / tex.get_height()
+	var asp_h := hueco.size.x / hueco.size.y
+	var origen := Rect2(0, 0, tex.get_width(), tex.get_height())
+	if asp_t < asp_h:
+		var h := tex.get_width() / asp_h
+		origen = Rect2(0, (tex.get_height() - h) / 2, tex.get_width(), h)
+	else:
+		var w := tex.get_height() * asp_h
+		origen = Rect2((tex.get_width() - w) / 2, 0, w, tex.get_height())
+	draw_texture_rect_region(tex, hueco, origen, Color(1, 1, 1, a))
 
 func _elipse(c: Vector2, r: Vector2, col: Color):
 	var pts := PackedVector2Array()
