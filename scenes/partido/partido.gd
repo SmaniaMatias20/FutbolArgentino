@@ -5,7 +5,7 @@ extends Node2D
 
 const W := 1152.0
 const H := 648.0
-const SUELO := 450.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
+const SUELO := 510.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
 const ARCO_ANCHO := 84.0        # profundidad del arco
 const TRAVESANO := SUELO - 192.0   # altura (y) del travesaño
 const GRAVEDAD := 1900.0        # para los jugadores
@@ -906,11 +906,14 @@ var CANCHA_Y_DESTINO := 0.0
 const ARCO_PALO_X := 253.5
 const ARCO_TRAV_Y := 10.0
 const ARCO_PISO_Y := 323.0
+const ARCO_ADELANTE := 45.0
 
 func _dibujar_arco(lado: int, frente: bool):
 	var tex: Texture2D = tex_palo if frente else tex_red
 	if tex:
-		var esc := (SUELO - TRAVESANO) / (ARCO_PISO_Y - ARCO_TRAV_Y)
+		# el palo de adelante baja hasta ARCO_ADELANTE por debajo de la línea de los jugadores,
+		# como un arco visto de frente: los jugadores quedan "adentro" de la profundidad del arco
+		var esc := (SUELO + ARCO_ADELANTE - TRAVESANO) / (ARCO_PISO_Y - ARCO_TRAV_Y)
 		var rect := Rect2(ARCO_ANCHO - ARCO_PALO_X * esc, TRAVESANO - ARCO_TRAV_Y * esc, tex.get_width() * esc, tex.get_height() * esc)
 		if lado == 1:   # el derecho es el izquierdo espejado
 			draw_set_transform(desplazo + Vector2(W, 0), 0, Vector2(-1, 1))
