@@ -261,6 +261,7 @@ func _saque(concede := -1):
 		x = jugadores[concede].pos.x + jugadores[concede].lado * 70   # delante del que saca
 	pelota = {pos = Vector2(x, 200), vel = Vector2(randf_range(-30, 30), 0), giro = 0.0, fuego = false, ultimo = -1}
 	rastro.clear()
+	pelotas_extra.clear()
 	grabacion.clear()
 	desde_saque = 0.0
 	remate_de = -1
@@ -327,6 +328,7 @@ func _physics_process(dt: float):
 			_mover_eventos(dt)
 			_mover_jugadores(dt, true)
 			_mover_pelota(dt)
+			_mover_pelotas_extra(dt)
 			_grabar(true)
 			_contar(dt)
 		"gol":
@@ -860,6 +862,8 @@ func _tocar(k: int):
 			j.silbido_t = 1.0
 
 func _revisar_gol(p: Dictionary):
+	if p.get("borrar", false):
+		return   # pelota extra que ya fue gol: se está yendo
 	if p.pos.y < TRAVESANO:
 		return
 	var anota := -1
@@ -871,6 +875,11 @@ func _revisar_gol(p: Dictionary):
 		return
 	var j: Dictionary = jugadores[anota]
 	j.goles += 2 if evento == "doble" else 1
+	if p.get("extra", false):
+		var limite := Partida.goles_limite()
+		if not gol_de_oro and not (limite > 0 and j.goles >= limite):
+			_gol_extra(p, anota)   # gol con una de las pelotas que cayeron: vale, pero se sigue jugando
+			return
 	p.anoto = anota
 	if anota == 0 and not j.cpu:
 		if p.get("cabeza", -1) == 0:
@@ -1007,6 +1016,9 @@ func _saltea(ev: InputEvent) -> bool:
 func _ia(j: Dictionary, otro: Dictionary, dt: float) -> Dictionary:
 	var dif: float = clampf(Partida.dificultad(j.eq) + (LOCAL_DIFICULTAD if j.local else VISITA_DIFICULTAD), 0.05, 1.0)
 	var p := pelota
+	for e in pelotas_extra:   # con varias pelotas, va a la que tiene más cerca
+		if e.pos.distance_to(j.pos) < p.pos.distance_to(j.pos) - 60:
+			p = e
 	var s: float = j.lado                       # hacia dónde ataca
 	var ia: Dictionary = j.ia
 	ia.pensar -= dt
@@ -1474,6 +1486,7 @@ func _draw():
 	if not sin_pelota:
 		_sombra(pelota.pos.x, 14)
 		_dibujar_pelota()
+		_dibujar_pelotas_extra()
 	for j in jugadores:
 		_dibujar_jugador(j)
 	_dibujar_arco(-1, true)
@@ -2466,6 +2479,7 @@ const EVENTOS := {
 	pinchada = ["¡SE PINCHÓ LA PELOTA!", "No pica y pesa una tonelada", 10.0],
 	doble = ["¡GOL DOBLE!", "Los goles valen 2", 15.0],
 	lunar = ["¡GRAVEDAD LUNAR!", "Saltos altísimos y la pelota flota", 12.0],
+	pelotas = ["¡TRES PELOTAS!", "Cayeron dos más de la tribuna: valen todas", 15.0],
 	humo = ["¡BENGALAS A LA CANCHA!", "La hinchada local tiró bengalas", 16.0],
 	invertidos = ["¡CONTROLES INVERTIDOS!", "Izquierda es derecha y derecha es izquierda", 10.0],
 }
@@ -2490,6 +2504,8 @@ func _mover_eventos(dt: float):
 			_mostrar_cartel(EVENTOS[evento][0], EVENTOS[evento][1], 1.8)
 			if evento == "humo":
 				_tirar_bengalas_cancha()
+			elif evento == "pelotas":
+				_tirar_pelotas_extra()
 			_sonar("silbato")
 	else:
 		evento_t -= dt
@@ -2500,6 +2516,9 @@ func _mover_eventos(dt: float):
 				"doble": _mostrar_cartel("SE TERMINÓ EL GOL DOBLE", "", 1.2)
 				"lunar": _mostrar_cartel("¡VOLVIÓ LA GRAVEDAD!", "", 1.2)
 				"invertidos": _mostrar_cartel("¡CONTROLES NORMALES!", "", 1.2)
+				"pelotas":
+					_mostrar_cartel("¡SE LLEVARON LAS PELOTAS!", "Queda una sola", 1.2)
+					pelotas_extra.clear()
 				"humo": pass   # el humo se va disipando solo (ver _mover_humo_cancha)
 			evento = ""
 			proximo_evento = randf_range(EVENTO_CADA.x, EVENTO_CADA.y)
@@ -2641,3 +2660,61 @@ func _dibujar_humo_cancha():
 		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r) * 3, Vector2(r, r) * 6), false, Color(1.0, 0.35, 0.15, 0.6))
 		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r), Vector2(r, r) * 2), false, Color(1.0, 0.95, 0.7, 1.0))
 		draw_line(p, p + Vector2(0, 10), Color(0.2, 0.2, 0.2), 4)
+
+# ---- tres pelotas: caen dos más desde la tribuna y todas valen
+
+var pelotas_extra: Array = []   # mismas claves que pelota + extra = true, tex, rastro
+var _tex_extra: Array = []
+
+func _tirar_pelotas_extra():
+	if _tex_extra.is_empty():   # otras pelotas del juego, para distinguirlas de la principal
+		for d in Partida.PELOTAS:
+			if d[0] != pelota_def[0] and ResourceLoader.exists(Partida.ruta_pelota(d[0])):
+				_tex_extra.append(load(Partida.ruta_pelota(d[0])))
+	_tex_extra.shuffle()
+	for k in 2:
+		var x := W * (0.3 + 0.4 * k) + randf_range(-80, 80)
+		pelotas_extra.append({pos = Vector2(x, -extra + 30), vel = Vector2(randf_range(-120, 120), randf_range(50, 150)), giro = 0.0,
+			fuego = false, ultimo = -1, extra = true, rastro = [],
+			tex = _tex_extra[k % _tex_extra.size()] if not _tex_extra.is_empty() else tex_pelota})
+
+func _mover_pelotas_extra(dt: float):
+	if pelotas_extra.is_empty():
+		return
+	var principal := pelota
+	var rastro_p := rastro
+	for e in pelotas_extra.duplicate():
+		pelota = e          # _mover_pelota (y los choques, patadas y goles) trabajan sobre "pelota"
+		rastro = e.rastro
+		_mover_pelota(dt)
+		if estado == "gol":   # gol de oro o gol límite con una pelota extra: pasa a ser la principal
+			pelotas_extra.clear()
+			return
+		pelota = principal
+		rastro = rastro_p
+	pelotas_extra = pelotas_extra.filter(func(e): return not e.get("borrar", false))
+
+func _gol_extra(p: Dictionary, anota: int):
+	var j: Dictionary = jugadores[anota]
+	p.borrar = true
+	_mostrar_cartel("¡GOL!", ("¡Vale doble! " if evento == "doble" else "") + "Gol de " + j.equipo.nombre + " con otra pelota", 1.6)
+	festejo = 1.0 if j.local else 0.0
+	bronca = 0.0 if j.local else 1.0
+	sacudida = 0.4
+	_sonar("gol")
+
+func _dibujar_pelotas_extra():
+	if pelotas_extra.is_empty() or estado not in ["juego", "pausa"]:
+		return
+	var principal := pelota
+	var tex := tex_pelota
+	var rastro_p := rastro
+	for e in pelotas_extra:
+		pelota = e
+		tex_pelota = e.tex
+		rastro = e.rastro
+		_sombra(e.pos.x, 14)
+		_dibujar_pelota()
+	pelota = principal
+	tex_pelota = tex
+	rastro = rastro_p
