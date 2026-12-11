@@ -52,6 +52,7 @@ var gol_de_oro := false
 var tiempo_extra := false
 var sin_patear := 0.0
 const SAQUE_SIN_PATEAR := 0.9
+const SAQUE_ESPERA := 2.5   # la PC sin la pelota espera en su arco los primeros segundos del saque
 const ARCO_PISAR := 28.0        # el centro del jugador no pasa de la línea de gol + esto (no se mete en el arco)
 const TECHO_RODAR := 170.0      # velocidad con que la pelota se cae del techo del arco hacia la cancha
 
@@ -167,6 +168,7 @@ func _ready():
 	ui = CanvasLayer.new()
 	ui.offset = Vector2(margen_x, extra / 2)   # los carteles de pausa y fin, centrados
 	add_child(ui)
+	_armar_controles()
 	_saque()
 	var sub: String = Partida.nombre_estadio()
 	if en_torneo():
@@ -177,6 +179,25 @@ func _ready():
 	_empezar_recibimiento()
 
 ## Después del recibimiento: cartel de inicio y pitazo.
+## Barra de controles abajo de todo (teclado). En 2 jugadores, las de cada uno. En el celular no
+## se muestra: ahí están los botones táctiles.
+var panel_controles: Control
+
+func _armar_controles():
+	if tactil or OS.has_feature("mobile"):
+		return
+	panel_controles = Control.new()
+	panel_controles.size = Vector2(W, H)
+	panel_controles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(panel_controles)
+	var pares := []
+	if Partida.modo == Partida.Modo.VERSUS:
+		pares = [["A D", "J1 moverse"], ["W", "saltar"], ["ESPACIO", "patear"], ["E", "poder"],
+			["← →", "J2 moverse"], ["↑", "saltar"], ["ENTER", "patear"], ["SHIFT", "poder"], ["ESC", "pausa"]]
+	else:
+		pares = [["← →  A D", "Moverse"], ["↑  W", "Saltar"], ["ESPACIO  J", "Patear"], ["E  K", "Remate de fuego"], ["ESC", "Pausa"]]
+	Estilo.ayuda(panel_controles, pares)
+
 func _arrancar():
 	if es_clasico:   # clásico: cartel con su nombre, más largo
 		_mostrar_cartel("¡%s!" % Partida.clasico(), cartel_inicio, 3.0)
@@ -251,6 +272,8 @@ func _physics_process(dt: float):
 	festejo = maxf(0.0, festejo - dt * 0.4)
 	bronca = maxf(0.0, bronca - dt * 0.4)
 	_sonido_tribuna(dt)
+	if panel_controles:
+		panel_controles.visible = estado != "pausa" and estado != "fin"
 	if estado == "pausa" or estado == "fin":
 		queue_redraw()
 		return
@@ -664,10 +687,10 @@ func _mover_pelota(dt: float):
 			if p.pos.y < SUELO - BR - 4:
 				p.vel.x += viento * h
 		p.pos += p.vel * h
-		_pelota_bordes(p, h)
 		_pelota_arcos(p)
 		for k in 2:
 			_pelota_jugador(p, k)
+		_pelota_bordes(p, h)   # al final: un jugador no puede hundir la pelota en el pasto
 		if estado == "juego":
 			_revisar_gol(p)
 	p.vel = p.vel.limit_length(1500.0)
@@ -738,6 +761,7 @@ func _pelota_jugador(p: Dictionary, k: int):
 	var cuerpo: Vector2 = j.pos + Vector2(j.lado * 4, R + 10)
 	if not p.fuego and (p.pos - cuerpo).length() < BR + CUERPO_R:
 		_rebote(p, cuerpo, BR + CUERPO_R, j.vel, 0.4, k)
+		_despejar(p, j)
 	var dh: Vector2 = p.pos - j.pos
 	if dh.length() < BR + R:
 		if p.fuego and p.ultimo != k:   # la pelota de fuego atropella y sigue
@@ -749,10 +773,21 @@ func _pelota_jugador(p: Dictionary, k: int):
 			p.pos = j.pos + dh.normalized() * (BR + R + 1)
 			return
 		_rebote(p, j.pos, BR + R, j.vel, 0.62, k)
+		_despejar(p, j)
 		# cabezazo: si salta y la toca, sale con más fuerza hacia el arco contrario
 		if not j.en_piso and j.vel.y < 0 and dh.y < 0:
 			p.vel += Vector2(j.lado * 160, -120)
 			_remate(k)
+
+## Rebote defensivo: si la pelota le pega a un jugador cerca de su propio arco y sale hacia ese
+## arco, se desvía hacia afuera (como un despeje). Evita goles en contra absurdos de rebote.
+const DESPEJE_ZONA := 320.0
+
+func _despejar(p: Dictionary, j: Dictionary):
+	var arco_propio := 0.0 if j.lado == 1 else W
+	if absf(p.pos.x - arco_propio) < DESPEJE_ZONA and p.vel.x * j.lado < 0.0:
+		p.vel.x = absf(p.vel.x) * 0.55 * j.lado + j.lado * 120.0
+		p.vel.y = minf(p.vel.y, -260.0)   # y para arriba, lejos del arco
 
 func _rebote(p: Dictionary, centro: Vector2, distancia: float, vel_cuerpo: Vector2, rest: float, k: int):
 	var d: Vector2 = p.pos - centro
@@ -974,6 +1009,9 @@ func _ia(j: Dictionary, otro: Dictionary, dt: float) -> Dictionary:
 		if ((su_dist + 30 < mi_dist and en_mi_mitad) or viene) and randf() < 0.6 + dif * 0.4:
 			var guardia := propio_arco + s * (ARCO_ANCHO + 95)
 			ia.objetivo = lerpf(guardia, futuro.x - s * 50, 0.25)
+		# en el saque, el que no tiene la pelota espera cerca de su arco (evita goles desde el saque)
+		if desde_saque < SAQUE_ESPERA and absf(p.pos.x - propio_arco) > W * 0.5:
+			ia.objetivo = lerpf(propio_arco + s * (ARCO_ANCHO + 130), futuro.x, 0.15)
 		ia.objetivo += randf_range(-1, 1) * (1.0 - dif) * 70
 		var dx: float = p.pos.x - j.pos.x
 		ia.saltar = absf(dx) < 130 and p.pos.y < j.pos.y - 55 and p.pos.y > j.pos.y - 260 and p.vel.y > -250 and randf() < 0.35 + dif * 0.6
@@ -986,7 +1024,9 @@ func _ia(j: Dictionary, otro: Dictionary, dt: float) -> Dictionary:
 			ia.saltar = true
 		var adelante := dx * s
 		ia.patear = adelante > -5 and adelante < 95 and absf(p.pos.y - (j.pos.y + R)) < 75 and randf() < 0.45 + dif * 0.5
-		ia.poder = j.poder >= 1.0 and adelante > 0 and adelante < 220 and randf() < 0.5
+		# el remate de fuego lo guarda para cuando está cerca del arco rival (no desde el saque)
+		var cerca_rival: bool = absf(p.pos.x - (W - propio_arco)) < 650
+		ia.poder = j.poder >= 1.0 and adelante > 0 and adelante < 220 and cerca_rival and desde_saque > SAQUE_ESPERA and randf() < 0.5
 	var c := {izq = false, der = false, salto = ia.saltar, patada = ia.patear, poder = ia.get("poder", false)}
 	var diff: float = ia.objetivo - j.pos.x
 	if absf(diff) > 12:

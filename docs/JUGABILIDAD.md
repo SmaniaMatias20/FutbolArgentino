@@ -185,3 +185,19 @@ Con lluvia o tormenta la cancha se embarra a medida que pasa el partido: el barr
 
 ## Equilibrio (medición)
 Con `--demo` (PC contra PC, dificultad Normal), un partido de 60 s pasó de unos 13 goles a un promedio de 7 (entre 2 y 11), con menos goles desde el saque. Contra una persona deberían ser menos, porque la PC ataca bien pero ahora también defiende. Para medir: imprimir los goles en `_revisar_gol` y correr varios partidos con `--fixed-fps 120 --quit-after 11000 -- --demo`.
+
+## Pruebas automáticas
+| Herramienta | Qué hace |
+|---|---|
+| `godot --headless --path . --fixed-fps 120 -s tools/medir_partidos.gd -- 4` | 4 partidos PC contra PC por cada dificultad y clima (y sin empate). Informa goles, rango, goles en contra, goles desde el saque, % del local, empates, tiempo extra, gol de oro, pelota trabada y fuera de lugar. Con `--detalle` explica cada gol en contra y cada gol rápido. |
+| `godot --headless --path . --fixed-fps 120 -s tools/prueba_casos.gd` | Fuerza empate → tiempo extra → gol de oro, empate permitido, gol límite, liga (empate y tabla), pausa, abandonar (0-3) y copa (tiempo extra). |
+| `godot --headless --path . -s tools/prueba_menus.gd` | Recorre los menús con el teclado: partido vs PC, pausa, salir, vitrina. |
+| `godot --headless --path . -s tools/prueba_torneos.gd` | Simula una liga y una copa enteras. |
+| `xvfb-run godot --path . -s tools/capturar_partido.gd -- carpeta` | Capturas del recibimiento, el juego, la pausa y el final. |
+
+### Revisión del 11/12/2026
+- La pelota se hundía en el pasto cuando un botín la aplastaba: ahora el piso se aplica después de los choques con los jugadores.
+- Goles en contra de rebote: si la pelota le pega a un jugador a menos de 320 px de su arco y sale hacia ese arco, se desvía hacia afuera como un despeje (`DESPEJE_ZONA`).
+- Saque: la PC que no tiene la pelota espera cerca de su arco los primeros 2,5 s (`SAQUE_ESPERA`), y no usa el remate de fuego desde el saque ni lejos del arco rival.
+- Barra de controles abajo durante el partido (en 2 jugadores, las de cada uno).
+- Medición (4 partidos de 60 s por configuración): promedio de 3 a 6,5 goles por partido según dificultad y clima, ningún partido trabado, sin pelotas ni jugadores fuera de lugar. Antes de la revisión: 7 a 11.
