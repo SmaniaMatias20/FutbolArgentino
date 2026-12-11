@@ -4,41 +4,38 @@ extends Node
 enum Modo { CPU, VERSUS, LIGA, COPA }
 var modo := Modo.CPU
 
-## Personajes (cabezas): id = nombre del retrato en assets/retratos/.
-const JUGADORES := [
-	["hincha", "Pity", "El Hincha"], ["abuela", "Doña Chela", "La Abuela"], ["gaucho", "Don Segundo", "El Gaucho"],
-	["arbitro", "Osvaldo", "El Árbitro"], ["boxeadora", "Romina", "La Boxeadora"], ["colectivero", "Raúl", "El Colectivero"],
-	["cumbiera", "Yanina", "La Cumbiera"], ["parrillero", "Rulo", "El Parrillero"], ["patovica", "Toro", "El Patovica"],
-	["taxista", "Ricardo", "El Tachero"], ["kiosquero", "Don Tito", "El Kiosquero"], ["mecanico", "Cacho", "El Mecánico"],
-	["rockero", "Rocky", "El Rockero"], ["politico", "Dr. Ventura", "El Político"], ["maestra", "Agustina", "La Maestra"],
-	["tio_borracho", "Damián", "El Tío Borracho"], ["trapito", "Chino", "El Trapito"], ["guardavidas", "Facu", "El Guardavidas"],
-	["influencer", "Mica", "El Influencer"], ["gendarme", "Pereyra", "El Gendarme"], ["enfermera", "Marisa", "La Enfermera"],
-	["delivery", "Brian", "El Delivery"], ["plomero", "Beto", "El Plomero"], ["mago", "Fantasio", "El Mago"],
-	["bruja", "Doña Eulalia", "La Bruja"], ["tarotista", "Zulema", "La Tarotista"], ["drag", "Lola", "La Drag"],
-	["garca", "Jorge", "El Garca"], ["gordo_compu", "Nahuel", "El Gordo Compu"], ["dealer", "Fede", "El Dealer"],
+## Estadios de la Liga Profesional: [id del club dueño, nombre]. Toman los colores del club.
+## Todos usan las tribunas y canchas dibujadas (assets/cancha/), que por ahora se repiten.
+const ESTADIOS_CLUBES := [
+	["aldosivi", "José María Minella"], ["argentinos_juniors", "Diego Armando Maradona"],
+	["atletico_tucuman", "Monumental José Fierro"], ["banfield", "Florencio Sola"],
+	["barracas_central", "Claudio Chiqui Tapia"], ["belgrano", "Gigante de Alberdi"],
+	["boca_juniors", "La Bombonera"], ["central_cordoba_sde", "Madre de Ciudades"],
+	["defensa_y_justicia", "Norberto Tito Tomaghello"], ["deportivo_riestra", "Guillermo Laza"],
+	["estudiantes_de_la_plata", "Jorge Luis Hirschi (UNO)"], ["estudiantes_de_rio_cuarto", "Antonio Candini"],
+	["gimnasia_de_mendoza", "Víctor Legrotaglie"], ["gimnasia_de_la_plata", "El Bosque"],
+	["huracan", "Tomás Adolfo Ducó"], ["independiente", "Libertadores de América"],
+	["independiente_rivadavia", "Bautista Gargantini"], ["instituto", "Monumental de Alta Córdoba"],
+	["lanus", "Ciudad de Lanús"], ["newell_s_old_boys", "Coloso Marcelo Bielsa"],
+	["platense", "Ciudad de Vicente López"], ["racing_club", "El Cilindro"],
+	["river_plate", "El Monumental"], ["rosario_central", "Gigante de Arroyito"],
+	["san_lorenzo", "Nuevo Gasómetro"], ["sarmiento", "Eva Perón (Junín)"],
+	["talleres", "Mario Alberto Kempes"], ["tigre", "José Dellagiovanna"],
+	["union", "15 de Abril"], ["velez_sarsfield", "José Amalfitani"],
 ]
 
-## Estadios: colores de la tribuna y fondo opcional. "local" toma los colores del equipo 1.
-const ESTADIOS := [
-	{id = "local", nombre = "Cancha del local", c1 = Color(), c2 = Color(), fondo = ""},
-	{id = "bombonera", nombre = "La Bombonera", c1 = Color("103c8c"), c2 = Color("f2c418"), fondo = ""},
-	{id = "monumental", nombre = "El Monumental", c1 = Color("f4f4f4"), c2 = Color("d01c24"), fondo = ""},
-	{id = "cilindro", nombre = "El Cilindro", c1 = Color("74acdf"), c2 = Color("ffffff"), fondo = ""},
-	{id = "gigante", nombre = "El Gigante de Arroyito", c1 = Color("1d4fa0"), c2 = Color("f5d21a"), fondo = ""},
-	{id = "kempes", nombre = "Estadio Kempes", c1 = Color("74acdf"), c2 = Color("ffffff"), fondo = ""},
-	{id = "potrero", nombre = "Potrero en Caminito", c1 = Color("444"), c2 = Color("888"), fondo = "res://assets/fondos/caminito.png"},
-	{id = "obelisco", nombre = "Picado en el Obelisco", c1 = Color("444"), c2 = Color("888"), fondo = "res://assets/fondos/obelisco.png"},
-]
+## Lista que elige la previa: primero "Estadio del local" (el del equipo que juega de local), después
+## los de la Liga Profesional. Cada uno: {id, nombre, club (id del dueño o ""), c1, c2, fondo}.
+var ESTADIOS: Array = []
 
 ## Equipos (data/equipos.json): divisiones con sus clubes. Un equipo se identifica con Vector2i(división, índice).
 var divisiones: Array = []
 var equipo_j := Vector2i(0, 6)   # Boca
 var equipo_r := Vector2i(0, 22)  # River
-var jugador := 0                 # personaje del jugador 1 (índice en JUGADORES)
-var rival := 1
 var estadio := 0
 
 const DIFICULTADES := [["FÁCIL", 0.2], ["NORMAL", 0.5], ["DIFÍCIL", 0.8], ["CRACK", 1.0]]
+const COLORES_DIFICULTAD := ["5cc46a", "5fb6ff", "ff9a3c", "ff4d4d"]
 const TIEMPOS := [60, 90, 120]
 ## Tiempo extra si terminan empatados (no en la liga); si siguen empatados, gol de oro.
 const TIEMPO_EXTRA := 30
@@ -50,19 +47,58 @@ const SELECCION := "res://scenes/select/select.tscn"
 const PARTIDO := "res://scenes/partido/partido.tscn"
 const TORNEO := "res://scenes/torneo/torneo.tscn"
 const ARMAR_COPA := "res://scenes/torneo/armar_copa.tscn"
+const VITRINA := "res://scenes/vitrina/vitrina.tscn"
 
 ## Títulos ganados: id de equipo -> {ligas, copas}
 var titulos := {}
+## Vitrina: cada título ganado, con el equipo que se usó.
+## Cada uno: {tipo: "copa" | "liga", torneo, equipo (id), nombre, c1, c2, fecha "AAAA-MM-DD"}.
+var vitrina: Array = []
 
 # ======================================================================== básicos
 
+## Celular: el botón "atrás" de Android hace lo mismo que Esc (volver en los menús, pausa en el partido).
+func _notification(what: int):
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		for apretado in [true, false]:
+			var ev := InputEventAction.new()
+			ev.action = "ui_cancel"
+			ev.pressed = apretado
+			Input.parse_input_event(ev)
+
+## Pantallas más altas que 16:9 (stretch "expand"): los menús, armados para 1152x648, quedan
+## centrados en el alto; el partido usa el alto que sobra para mostrar más estadio (partido.gd).
+var _escena_vista: Node
+
+func _process(_dt: float):
+	if get_tree().current_scene != _escena_vista:
+		_escena_vista = get_tree().current_scene
+		_centrar_pantalla()
+
+func _centrar_pantalla():
+	var vp := get_viewport()
+	var sobra := maxf(0.0, vp.get_visible_rect().size.y - 648.0)
+	var es_partido := _escena_vista != null and _escena_vista.scene_file_path == PARTIDO
+	vp.canvas_transform = Transform2D(0, Vector2(0, 0.0 if es_partido else sobra / 2))
+
 func _ready():
+	get_viewport().size_changed.connect(_centrar_pantalla)
 	randomize()
 	var f := FileAccess.open("res://data/equipos.json", FileAccess.READ)
 	# solo las divisiones visibles (las ocultas quedan en el JSON para versiones futuras)
 	divisiones = JSON.parse_string(f.get_as_text()).divisiones.filter(func(d): return d.get("visible", true))
 	EQUIPOS_COPA = mini(64, _potencia_de_dos(todos_los_equipos().size()))
+	_armar_estadios()
 	cargar()
+	estadio = clampi(estadio, 0, ESTADIOS.size() - 1)
+	aplicar_pantalla()
+
+## Pantalla completa o ventana (opción del menú). En celular y web no se toca.
+func aplicar_pantalla():
+	if OS.has_feature("mobile") or OS.has_feature("web") or DisplayServer.get_name() == "headless":
+		return
+	var completa: bool = opciones.get("pantalla_completa", false)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if completa else DisplayServer.WINDOW_MODE_WINDOWED)
 
 func equipo(v: Vector2i) -> Dictionary:
 	return divisiones[v.x].equipos[v.y]
@@ -75,7 +111,7 @@ func todos_los_equipos() -> Array:
 	return out
 
 func dificultad() -> float:
-	var base: float = DIFICULTADES[opciones.dificultad][1]
+	var base: float = DIFICULTADES[dificultad_torneo() if en_torneo() else opciones.dificultad][1]
 	if modo == Modo.COPA and not torneo.is_empty():
 		# rivales de divisiones más altas juegan mejor, y cada ronda aprieta un poco más
 		return clampf(base + (equipo_j.x - equipo_r.x) * 0.06 + torneo.ronda * 0.03, 0.1, 1.0)
@@ -83,30 +119,109 @@ func dificultad() -> float:
 		return clampf(base + torneo.fecha * 0.006, 0.1, 1.0)
 	return base
 
+## Dificultad (índice en DIFICULTADES) del torneo en curso: se elige al empezarlo y queda fija.
+func dificultad_torneo() -> int:
+	return int(torneo.get("dificultad", opciones.dificultad))
+
 func duracion() -> int:
 	return TIEMPOS[opciones.tiempo]
 
-func retrato(i: int) -> Texture2D:
-	return load("res://assets/retratos/%s.png" % JUGADORES[i][0])
+## Jugadores dibujados genéricos (assets/jugadores/<kit>.png), por colores de camiseta.
+const KITS := ["amarillo_negro", "azul_amarillo", "azul_rojo", "celeste_blanco", "marron_blanco",
+	"negro_blanco", "rojo_blanco", "verde_blanco", "verde_negro", "violeta_blanco"]
+const COLORES_KIT := {amarillo = Color("f2c418"), azul = Color("1d3f8f"), rojo = Color("d21f2b"), celeste = Color("74acdf"),
+	marron = Color("6b3a1e"), negro = Color("1b1b1b"), blanco = Color("f4f4f4"), verde = Color("1f8a3c"), violeta = Color("5b2a86")}
+var _sprites := {}
+
+## Jugador dibujado del equipo: el propio del club (assets/jugadores/equipos/<id>.png), si no
+## el genérico de su kit y, si su kit todavía no está dibujado, el genérico de colores más parecidos.
+func sprite_de(e: Dictionary) -> Texture2D:
+	if _sprites.has(e.id):
+		return _sprites[e.id]
+	var tex: Texture2D = null
+	for ruta in ["res://assets/jugadores/equipos/%s.png" % e.id, "res://assets/jugadores/%s.png" % e.get("kit", "")]:
+		if ResourceLoader.exists(ruta):
+			tex = load(ruta)
+			break
+	if tex == null:
+		var mejor := INF
+		var c1 := Color(e.c1)
+		var c2 := Color(e.c2)
+		for k in KITS:
+			var partes: PackedStringArray = k.split("_")
+			var d := _dist(c1, COLORES_KIT[partes[0]]) * 2.0 + _dist(c2, COLORES_KIT[partes[1]])
+			var ruta := "res://assets/jugadores/%s.png" % k
+			if d < mejor and ResourceLoader.exists(ruta):
+				mejor = d
+				tex = load(ruta)
+	_sprites[e.id] = tex
+	return tex
+
+func _dist(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+## Primer cuadro (quieto) del jugador dibujado, para mostrarlo en los menús.
+func foto_de(e: Dictionary) -> Texture2D:
+	var spr := sprite_de(e)
+	if spr == null:
+		return null
+	var at := AtlasTexture.new()
+	at.atlas = spr
+	at.region = Rect2(0, 0, 150, 150)
+	return at
+
+func _armar_estadios():
+	ESTADIOS = [{id = "local", nombre = "Estadio del local", club = "", c1 = Color(), c2 = Color(), fondo = ""}]
+	for par in ESTADIOS_CLUBES:
+		var v := buscar_equipo(par[0])
+		var e: Dictionary = equipo(v) if v.x >= 0 else {}
+		ESTADIOS.append({id = par[0], nombre = par[1], club = par[0],
+			c1 = Color(e.get("c1", "444444")), c2 = Color(e.get("c2", "888888")), fondo = ""})
+
+## Vector2i del equipo con ese id, o (-1, -1) si no está entre los visibles.
+func buscar_equipo(id: String) -> Vector2i:
+	for v in todos_los_equipos():
+		if equipo(v).id == id:
+			return v
+	return Vector2i(-1, -1)
+
+## Índice en ESTADIOS de la cancha de un club, o 0 ("Estadio del local") si no tiene.
+func estadio_de(v: Vector2i) -> int:
+	var id: String = equipo(v).id
+	for i in ESTADIOS.size():
+		if ESTADIOS[i].club == id:
+			return i
+	return 0
+
+## Equipo que juega de local: en los torneos lo dice el fixture; si no, el jugador 1.
+func equipo_local() -> Vector2i:
+	return equipo_j if jugador_es_local() else equipo_r
+
+## "Estadio del local" se resuelve al estadio del equipo local (o "Cancha de ..." si no tiene).
+func _estadio_real() -> Dictionary:
+	var e: Dictionary = ESTADIOS[estadio]
+	if e.id == "local" or en_torneo():   # en liga y copa se juega siempre en la cancha del local
+		var i := estadio_de(equipo_local())
+		if i > 0:
+			return ESTADIOS[i]
+		var q := equipo(equipo_local())
+		return {id = "local", nombre = "Cancha de " + q.nombre, club = q.id, c1 = Color(q.c1), c2 = Color(q.c2), fondo = ""}
+	return e
 
 func colores_estadio() -> Array:
-	var e: Dictionary = ESTADIOS[estadio]
-	if e.id == "local":
-		var q := equipo(equipo_j)
-		return [Color(q.c1), Color(q.c2)]
+	var e := _estadio_real()
 	return [e.c1, e.c2]
 
 func nombre_estadio() -> String:
-	var e: Dictionary = ESTADIOS[estadio]
-	return "Cancha de " + equipo(equipo_j).nombre if e.id == "local" else e.nombre
+	return _estadio_real().nombre
 
-## Personaje que usa un equipo rival (siempre el mismo para el mismo club, y distinto al del jugador).
-func personaje_de(v: Vector2i) -> int:
-	var i: int = absi(hash(equipo(v).id)) % JUGADORES.size()
-	return (i + 1) % JUGADORES.size() if i == jugador else i
+## Número de estadio para elegir tribuna y cancha dibujadas (se repiten entre estadios).
+func numero_estadio() -> int:
+	var e := _estadio_real()
+	return maxi(0, ESTADIOS.find(e)) if e.id != "local" else estadio
 
 # ======================================================================== ajustes del partido
-## Se eligen antes de un amistoso. El partido rápido usa los últimos elegidos.
+## Se eligen en la previa del partido (vs PC o 2 jugadores) y quedan guardados.
 ## Las competencias fijan el empate (liga: vale; copa: tiempo extra y gol de oro).
 const CLIMAS := ["Despejado", "Lluvia", "Nieve", "Viento", "Tormenta", "Al azar"]
 const HORARIOS := ["Noche", "Día", "Atardecer", "Al azar"]
@@ -138,16 +253,10 @@ func goles_limite() -> int:
 func poder_activo() -> bool:
 	return true if modo in [Modo.LIGA, Modo.COPA] else ajustes.poder
 
-## Partido rápido: personajes, equipos y cancha al azar, directo a jugar.
-func partido_rapido(versus: bool):
-	modo = Modo.VERSUS if versus else Modo.CPU
-	jugador = randi() % JUGADORES.size()
-	rival = (jugador + 1 + randi() % (JUGADORES.size() - 1)) % JUGADORES.size()
-	var todos := todos_los_equipos()
-	todos.shuffle()
-	equipo_j = todos[0]
-	equipo_r = todos[1]
-	estadio = randi() % ESTADIOS.size()
+## Equipo al azar (distinto de "menos").
+func equipo_al_azar(menos := Vector2i(-1, -1)) -> Vector2i:
+	var todos := todos_los_equipos().filter(func(v): return v != menos)
+	return todos.pick_random()
 
 # ======================================================================== torneos
 ## torneo = {
@@ -177,7 +286,8 @@ func nueva_liga():
 	for i in eq.size():
 		tabla.append({pj = 0, pg = 0, pe = 0, pp = 0, gf = 0, gc = 0})
 	torneo = {tipo = "liga", nombre = divisiones[div].nombre, equipos = eq, mio = eq.find(equipo_j),
-		fixture = _todos_contra_todos(eq.size()), fecha = 0, tabla = tabla, resultados = [], campeon = -1, ronda = 0}
+		fixture = _todos_contra_todos(eq.size()), fecha = 0, tabla = tabla, resultados = [], campeon = -1, ronda = 0,
+		dificultad = opciones.dificultad}
 	_preparar_partido_torneo()
 	guardar()
 
@@ -207,7 +317,8 @@ func nueva_copa(elegidos: Array):
 	for i in range(0, eq.size(), 2):
 		cruces.append([i, i + 1])
 	torneo = {tipo = "copa", nombre = "Copa Argentina", equipos = eq, mio = eq.find(equipo_j),
-		cruces = cruces, ronda = 0, eliminado = false, resultados = [], campeon = -1, fecha = 0}
+		cruces = cruces, ronda = 0, eliminado = false, resultados = [], campeon = -1, fecha = 0,
+		dificultad = opciones.dificultad}
 	_preparar_partido_torneo()
 	guardar()
 
@@ -223,21 +334,67 @@ func mi_partido() -> Array:
 		if p[1] == torneo.mio: return [p[0], false]
 	return []
 
-## ¿El jugador 1 juega de local? En los torneos lo decide el fixture; en amistosos y partidos
-## rápidos el jugador 1 siempre es local.
+## ¿El jugador 1 juega de local? En los torneos lo decide el fixture. En los partidos sueltos
+## es local el dueño del estadio elegido si es uno de los dos; si no, el jugador 1.
 func jugador_es_local() -> bool:
-	if modo in [Modo.LIGA, Modo.COPA]:
+	if en_torneo():
 		var mp := mi_partido()
 		return mp.is_empty() or mp[1]
-	return true
+	return ESTADIOS[estadio].club == "" or ESTADIOS[estadio].club != equipo(equipo_r).id
+
+func en_torneo() -> bool:
+	return modo in [Modo.LIGA, Modo.COPA] and not torneo.is_empty()
+
+## Al volver a un torneo (después de un partido suelto, por ejemplo): tu equipo, el rival
+## de la fecha y la cancha del local según el fixture.
+func retomar_torneo():
+	if torneo.is_empty():
+		return
+	equipo_j = torneo.equipos[torneo.mio]
+	_preparar_partido_torneo()
+
+## Colores de la hinchada: la del equipo local (en el fútbol argentino no hay público visitante).
+func colores_hinchada() -> Array:
+	var q := equipo(equipo_local())
+	return [Color(q.c1), Color(q.c2)]
+
+## Convocatoria de cada club: qué parte de la tribuna llena de local en un partido común
+## (1.0 = estadio lleno). Los que no están en la lista usan CONVOCATORIA_DIVISION.
+const CONVOCATORIA := {
+	boca_juniors = 1.0, river_plate = 1.0,
+	racing_club = 0.9, independiente = 0.88, san_lorenzo = 0.88,
+	rosario_central = 0.82, newell_s_old_boys = 0.82, talleres = 0.8, belgrano = 0.78,
+	estudiantes_de_la_plata = 0.75, velez_sarsfield = 0.72, huracan = 0.72, gimnasia_de_la_plata = 0.72,
+	union = 0.68, instituto = 0.66, atletico_tucuman = 0.66, lanus = 0.62, banfield = 0.6,
+	independiente_rivadavia = 0.6, gimnasia_de_mendoza = 0.56, central_cordoba_sde = 0.55,
+	sarmiento = 0.52, aldosivi = 0.52, argentinos_juniors = 0.5, platense = 0.5, tigre = 0.48,
+	estudiantes_de_rio_cuarto = 0.45, defensa_y_justicia = 0.4, barracas_central = 0.36, deportivo_riestra = 0.35,
+}
+const CONVOCATORIA_DIVISION := [0.5, 0.45, 0.38, 0.32, 0.28]
+
+## Qué parte de la tribuna ocupa la hinchada local (0.2 a 1.0): la convocatoria del club y, en
+## los torneos, cómo viene: en la liga suma estar arriba en la tabla y resta estar abajo (pesa
+## más a medida que avanzan las fechas); en la copa cada ronda trae más gente y la final llena.
+func asistencia() -> float:
+	var v := equipo_local()
+	var a: float = CONVOCATORIA.get(equipo(v).id, CONVOCATORIA_DIVISION[clampi(v.x, 0, CONVOCATORIA_DIVISION.size() - 1)])
+	if en_torneo():
+		var i: int = torneo.equipos.find(v)
+		if torneo.tipo == "liga" and i >= 0 and torneo.equipos.size() > 1:
+			var puesto: float = posiciones().find(i) / float(torneo.equipos.size() - 1)   # 0 = puntero, 1 = último
+			a += lerpf(0.3, -0.25, puesto) * minf(int(torneo.fecha) / 5.0, 1.0)
+		elif torneo.tipo == "copa":
+			a += 0.1 * int(torneo.ronda)
+			if torneo.cruces.size() == 1:   # la final
+				a = 1.0
+	return clampf(a, 0.2, 1.0)
 
 func _preparar_partido_torneo():
 	var mp := mi_partido()
 	if mp.is_empty():
 		return
 	equipo_r = torneo.equipos[mp[0]]
-	rival = personaje_de(equipo_r)
-	estadio = 0 if mp[1] else 1 + absi(hash(equipo(equipo_r).id)) % (ESTADIOS.size() - 1)
+	estadio = 0   # juega en la cancha del local (la suya o la del rival, según el fixture)
 
 func ronda_nombre() -> String:
 	if torneo.is_empty():
@@ -350,6 +507,19 @@ func _titulo(clave: String):
 	if not titulos.has(id):
 		titulos[id] = {ligas = 0, copas = 0}
 	titulos[id][clave] += 1
+	var q := equipo(torneo.equipos[torneo.mio])
+	vitrina.append({tipo = "liga" if clave == "ligas" else "copa", torneo = torneo.nombre, equipo = id,
+		nombre = q.nombre, c1 = q.c1, c2 = q.c2, fecha = Time.get_date_string_from_system(),
+		dificultad = dificultad_torneo()})
+
+func _vitrina_desde_titulos():
+	for id in titulos:
+		var v := buscar_equipo(id)
+		var q: Dictionary = equipo(v) if v.x >= 0 else {nombre = id.capitalize(), c1 = "#888888", c2 = "#ffffff"}
+		for clave in ["ligas", "copas"]:
+			for i in titulos[id].get(clave, 0):
+				vitrina.append({tipo = "liga" if clave == "ligas" else "copa", torneo = "Copa Argentina" if clave == "copas" else "Liga",
+					equipo = id, nombre = q.nombre, c1 = q.c1, c2 = q.c2, fecha = ""})
 
 func total_titulos() -> int:
 	var n := 0
@@ -376,9 +546,10 @@ func guardar():
 	var c := ConfigFile.new()
 	c.set_value("opciones", "valores", opciones)
 	c.set_value("progreso", "titulos", titulos)
+	c.set_value("progreso", "vitrina", vitrina)
 	c.set_value("opciones", "ajustes", ajustes)
 	c.set_value("torneo", "estado", torneo)
-	c.set_value("torneo", "seleccion", [jugador, equipo_j, modo])
+	c.set_value("torneo", "seleccion", [equipo_j, modo])
 	c.save(ARCHIVO)
 
 func cargar():
@@ -389,6 +560,9 @@ func cargar():
 	for k in o:
 		opciones[k] = o[k]
 	titulos = c.get_value("progreso", "titulos", {})
+	vitrina = c.get_value("progreso", "vitrina", [])
+	if vitrina.is_empty():
+		_vitrina_desde_titulos()   # guardados viejos: solo tenían la cuenta por club
 	var a = c.get_value("opciones", "ajustes", {})
 	for k in a:
 		ajustes[k] = a[k]
@@ -396,8 +570,9 @@ func cargar():
 	if not torneo.is_empty() and not _torneo_valido():
 		torneo = {}   # era de una división que ahora está oculta
 	var sel = c.get_value("torneo", "seleccion", [])
-	if sel.size() == 3 and not torneo.is_empty():
-		jugador = sel[0]
-		equipo_j = sel[1]
-		modo = sel[2]
+	if sel.size() == 3:
+		sel = sel.slice(1)   # guardado viejo: [personaje, equipo, modo]
+	if sel.size() == 2 and not torneo.is_empty():
+		equipo_j = sel[0]
+		modo = sel[1]
 		_preparar_partido_torneo()

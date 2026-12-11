@@ -5,6 +5,9 @@ extends Node2D
 
 const W := 1152.0
 const H := 648.0
+## Si la ventana es más alta que 16:9 (stretch "expand"), lo que sobra de alto se agrega arriba:
+## la cancha queda abajo y arriba se ve más tribuna y cielo. El marcador sigue arriba de todo.
+var extra := 0.0
 const SUELO := 510.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
 const ARCO_ANCHO := 85.0        # la línea de gol (centro de la boca del arco dibujado) está a esta distancia del borde
 const TRAVESANO := SUELO - 168.0   # altura (y) del travesaño (coincide con el del dibujo del arco)
@@ -65,6 +68,7 @@ var cartel_t := 0.0
 var t := 0.0                    # reloj general para animaciones
 var sacudida := 0.0
 var festejo := 0.0              # la tribuna salta más después de un gol
+var bronca := 0.0               # y se enoja o se agarra la cabeza si el gol es del visitante
 
 var est: Dictionary
 var fondo: Texture2D
@@ -91,6 +95,7 @@ var reproductor: Array = []
 # ---------------------------------------------------------------- arranque
 
 func _ready():
+	extra = maxf(0.0, get_viewport_rect().size.y - H)
 	randomize()
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
 	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cartel", "res://assets/cancha/cartel.png"], ["tex_marcador", "res://assets/hud/marcador.png"]]:
@@ -127,7 +132,7 @@ func _ready():
 	tiempo = Partida.duracion()
 	tactil = DisplayServer.is_touchscreen_available()
 	var cpu := Partida.modo != Partida.Modo.VERSUS
-	jugadores = [_nuevo_jugador(Partida.jugador, 1, false, Partida.equipo_j), _nuevo_jugador(Partida.rival, -1, cpu, Partida.equipo_r)]
+	jugadores = [_nuevo_jugador(1, false, Partida.equipo_j), _nuevo_jugador(-1, cpu, Partida.equipo_r)]
 	# si las camisetas se parecen mucho, el visitante usa la alternativa (su color secundario)
 	var a: Color = jugadores[0].color
 	var b: Color = jugadores[1].color
@@ -141,25 +146,26 @@ func _ready():
 	_armar_publico()
 	_armar_sonidos()
 	ui = CanvasLayer.new()
+	ui.offset = Vector2(0, extra / 2)   # los carteles de pausa y fin, centrados
 	add_child(ui)
 	_saque()
 	var sub: String = Partida.nombre_estadio()
 	if en_torneo():
 		sub = Partida.ronda_nombre()
+	sub += " · Público: %d%%" % int(round(Partida.asistencia() * 100))
 	_mostrar_cartel("¡A JUGAR!", sub, 2.0)
 	_sonar("silbato")
 
 func en_torneo() -> bool:
-	return Partida.modo in [Partida.Modo.LIGA, Partida.Modo.COPA] and not Partida.torneo.is_empty()
+	return Partida.en_torneo()
 
-func _nuevo_jugador(indice: int, lado: int, cpu: bool, eq: Vector2i) -> Dictionary:
+func _nuevo_jugador(lado: int, cpu: bool, eq: Vector2i) -> Dictionary:
 	var equipo := Partida.equipo(eq)
-	var tex := Partida.retrato(indice)
 	return {
-		indice = indice, nombre = Partida.JUGADORES[indice][1], tex = tex,
-		lado = lado,            # 1 = arranca a la izquierda y ataca el arco derecho
+		lado = lado,
+		mira = lado,            # hacia dónde mira el dibujo: gira según hacia dónde corre            # 1 = arranca a la izquierda y ataca el arco derecho
 		cpu = cpu, pos = Vector2(), vel = Vector2(), en_piso = true,
-		sprite = _cargar_sprite(equipo), paso = 0.0, silbido_t = 0.0,
+		sprite = Partida.sprite_de(equipo), paso = 0.0, silbido_t = 0.0,
 		local = (lado == 1) == Partida.jugador_es_local(),
 		fisico = LOCAL_FISICO if (lado == 1) == Partida.jugador_es_local() else 1.0,
 		patada_t = -1.0, pego = false, goles = 0, poder = 0.0, poder_listo = false,
@@ -167,21 +173,10 @@ func _nuevo_jugador(indice: int, lado: int, cpu: bool, eq: Vector2i) -> Dictiona
 		color = Color(equipo.c1), color2 = Color(equipo.c2), equipo = equipo,
 	}
 
-## Jugador dibujado del equipo (assets/jugadores/<kit>.png): tira de 21 cuadros de 150×150,
+## Jugador dibujado del equipo (Partida.sprite_de): tira de 21 cuadros de 150×150,
 ## con el centro de la cabeza en (75, 52,5). Cuadros: 0-7 correr, 8-14 salto, 15-20 patada.
 const CUADRO := 150.0
 const CABEZA := Vector2(75, 52.5)
-static var _sprites := {}
-
-## Primero el jugador propio del club (assets/jugadores/equipos/<id>.png);
-## si no tiene, el genérico de sus colores (assets/jugadores/<kit>.png).
-func _cargar_sprite(equipo: Dictionary) -> Texture2D:
-	for ruta in ["res://assets/jugadores/equipos/%s.png" % equipo.id, "res://assets/jugadores/%s.png" % equipo.get("kit", "")]:
-		if not _sprites.has(ruta):
-			_sprites[ruta] = load(ruta) if ResourceLoader.exists(ruta) else null
-		if _sprites[ruta]:
-			return _sprites[ruta]
-	return null
 
 func _cuadro(j: Dictionary) -> int:
 	if j.patada_t >= 0.0:
@@ -205,6 +200,7 @@ func _saque(concede := -1):
 		j.vel = Vector2.ZERO
 		j.patada_t = -1.0
 		j.mareado = 0.0
+		j.mira = j.lado   # en el saque cada uno mira al arco rival
 	var x := W / 2
 	if concede >= 0:
 		x = jugadores[concede].pos.x + jugadores[concede].lado * 70   # delante del que saca
@@ -221,9 +217,11 @@ func _physics_process(dt: float):
 	cartel_t = maxf(0.0, cartel_t - dt)
 	sacudida = maxf(0.0, sacudida - dt * 2.5)
 	festejo = maxf(0.0, festejo - dt * 0.4)
+	bronca = maxf(0.0, bronca - dt * 0.4)
 	if estado == "pausa" or estado == "fin":
 		queue_redraw()
 		return
+	_actualizar_bengalas(dt)
 	estado_t += dt
 	_mover_clima(dt)
 	match estado:
@@ -280,6 +278,8 @@ func _mover_jugadores(dt: float, control: bool):
 		j.mareado = maxf(0.0, j.mareado - dt)
 		var ant: Dictionary = j.ant
 		var dir := int(ctl.der) - int(ctl.izq)
+		if dir != 0:
+			j.mira = dir   # se da vuelta apenas cambia de dirección
 		var agarre := 5.0 if clima in [1, 4] else 14.0       # en la lluvia los botines patinan
 		var vel_max: float = VEL_CAMINAR * (0.82 if clima == 2 else 1.0) * j.fisico   # en la nieve cuesta correr
 		j.paso += absf(j.vel.x) * dt
@@ -290,6 +290,7 @@ func _mover_jugadores(dt: float, control: bool):
 		if ctl.patada and not ant.get("patada", false) and j.patada_t < 0.0 and sin_patear <= 0.0:
 			j.patada_t = 0.0
 			j.pego = false
+			j.mira = j.lado   # la patada siempre va hacia el arco rival: se da vuelta para patear
 		if ctl.poder and not ant.get("poder", false) and j.poder >= 1.0 and not j.poder_listo:
 			j.poder_listo = true
 			_sonar("poder")
@@ -510,10 +511,13 @@ func _revisar_gol(p: Dictionary):
 	j.goles += 1
 	p.anoto = anota
 	var frase: String = "¡GOLAZO!" if p.fuego else FRASES_GOL[randi() % FRASES_GOL.size()]
-	_mostrar_cartel(frase, "Gol de " + (j.equipo.nombre if j.sprite else "%s (%s)" % [j.nombre, j.equipo.nombre]), 2.2)
+	_mostrar_cartel(frase, "Gol de " + j.equipo.nombre, 2.2)
 	estado = "gol"
 	estado_t = 0.0
-	festejo = 1.0
+	festejo = 1.0 if j.local else 0.0   # la hinchada (toda local) solo festeja los goles de su equipo
+	bronca = 0.0 if j.local else 1.0
+	if j.local:
+		_tirar_bengalas(randi_range(2, 3))
 	sacudida = 0.7
 	p.vel *= 0.3
 	p.fuego = false
@@ -553,6 +557,9 @@ func _leer_controles(k: int) -> Dictionary:
 	return c
 
 func _input(ev: InputEvent):
+	if ev is InputEventScreenTouch or ev is InputEventScreenDrag:
+		ev = ev.duplicate()
+		ev.position.y -= extra   # los botones táctiles están corridos hacia abajo
 	if ev is InputEventScreenTouch:
 		tactil = true
 		if ev.pressed:
@@ -575,6 +582,16 @@ func _unhandled_input(ev: InputEvent):
 		elif ev.is_action_pressed("ui_accept"):
 			acciones_fin[elegido_fin].call()
 		return
+	if estado == "pausa" and not botones_pausa.is_empty():
+		if ev.is_action_pressed("ui_right") or ev.is_action_pressed("ui_down"):
+			_marcar_pausa(elegido_pausa + 1); return
+		elif ev.is_action_pressed("ui_left") or ev.is_action_pressed("ui_up"):
+			_marcar_pausa(elegido_pausa - 1); return
+		elif ev.is_action_pressed("ui_accept"):
+			if elegido_pausa == 0: _pausar(false)
+			else: _ir(Partida.MENU)
+			get_viewport().set_input_as_handled()
+			return
 	var pausa_toque: bool = ev is InputEventScreenTouch and ev.pressed and ev.position.y < 80 and absf(ev.position.x - W / 2) < 120
 	if ev.is_action_pressed("ui_cancel") or pausa_toque or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_START):
 		_pausar(estado != "pausa")
@@ -650,7 +667,7 @@ func _terminar():
 	acciones_fin = []
 	var textos := []
 	if Partida.modo == Partida.Modo.VERSUS:
-		titulo = "¡GANÓ %s!" % (jugadores[0].equipo.nombre if gano else jugadores[1].equipo.nombre).to_upper()
+		titulo = "EMPATE" if g0 == g1 else "¡GANÓ %s!" % (jugadores[0].equipo.nombre if gano else jugadores[1].equipo.nombre).to_upper()
 		textos = ["REVANCHA", "CAMBIAR", "MENÚ"]
 		acciones_fin = [_reiniciar, func(): _ir(Partida.SELECCION), func(): _ir(Partida.MENU)]
 	elif en_torneo():
@@ -676,7 +693,8 @@ func _terminar():
 	ui.add_child(panel_fin)
 	var oscuro := ColorRect.new()
 	oscuro.color = Color(0, 0, 0, 0.55)
-	oscuro.size = Vector2(W, H)
+	oscuro.position.y = -extra / 2
+	oscuro.size = Vector2(W, H + extra)
 	oscuro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel_fin.add_child(oscuro)
 	Estilo.cinta(panel_fin, titulo, 210, 600, 34)
@@ -694,6 +712,9 @@ func _terminar():
 		panel_fin.add_child(b)
 		botones_fin.append(b)
 	_marcar_fin(0)
+	Estilo.ayuda(panel_fin, [["◀ ▶", "Elegir"], ["ENTER", "Aceptar"]])
+	for c in panel_fin.get_children().slice(-2):   # la barra de ayuda, pegada abajo
+		c.position.y += extra / 2
 
 func _marcar_fin(i: int):
 	elegido_fin = wrapi(i, 0, botones_fin.size())
@@ -709,23 +730,38 @@ func _pausar(si: bool):
 		ui.add_child(panel_pausa)
 		var oscuro := ColorRect.new()
 		oscuro.color = Color(0, 0, 0, 0.5)
-		oscuro.size = Vector2(W, H)
+		oscuro.position.y = -extra / 2
+		oscuro.size = Vector2(W, H + extra)
 		panel_pausa.add_child(oscuro)
 		Estilo.cinta(panel_pausa, "PAUSA", 220, 360, 34)
 		var seguir := Estilo.boton("SEGUIR (Esc)", "▶", Vector2(280, 48))
 		seguir.position = Vector2(W / 2 - 300, 320)
 		var menu := Estilo.boton("SALIR AL MENÚ", "✕", Vector2(280, 48))
 		menu.position = Vector2(W / 2 + 20, 320)
-		Estilo.marcar(seguir, true)
 		seguir.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: _pausar(false))
 		menu.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed: _ir(Partida.MENU))
+		seguir.mouse_entered.connect(func(): _marcar_pausa(0))
+		menu.mouse_entered.connect(func(): _marcar_pausa(1))
 		panel_pausa.add_child(seguir)
 		panel_pausa.add_child(menu)
+		botones_pausa = [seguir, menu]
+		_marcar_pausa(0)
+		Estilo.ayuda(panel_pausa, [["◀ ▶", "Elegir"], ["ENTER", "Aceptar"], ["ESC", "Seguir jugando"]])
+		for c in panel_pausa.get_children().slice(-2):   # la barra de ayuda, pegada abajo
+			c.position.y += extra / 2
 	elif not si and estado == "pausa":
 		estado = get_meta("antes", "juego")
 		if panel_pausa:
 			panel_pausa.queue_free()
 			panel_pausa = null
+		botones_pausa = []
+
+var botones_pausa: Array = []
+var elegido_pausa := 0
+func _marcar_pausa(i: int):
+	elegido_pausa = wrapi(i, 0, botones_pausa.size())
+	for k in botones_pausa.size():
+		Estilo.marcar(botones_pausa[k], k == elegido_pausa)
 
 func _reiniciar():
 	_ir(Partida.PARTIDO)
@@ -782,6 +818,13 @@ func _sonar(nombre: String, vol := 1.0):
 # ---------------------------------------------------------------- dibujo
 
 func _armar_publico():
+	# la hinchada es toda del local: sus colores, más algo de blanco y ropa oscura
+	var hc := Partida.colores_hinchada()
+	if tex_tribuna:
+		var asis := Partida.asistencia()
+		_armar_hinchas(hc, asis)
+		_armar_tirantes(hc, asis)
+		return
 	var colores := [est.c1, est.c2, Color.WHITE, Color("f1c27d"), Color("8d5524"), est.c1.darkened(0.3)]
 	for fila in 15:
 		var y := 120.0 + fila * 22
@@ -792,8 +835,8 @@ func _armar_publico():
 
 func _draw():
 	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10
-	desplazo = off
-	draw_set_transform(off)
+	desplazo = off + Vector2(0, extra)   # sacudida + lo que sobra de alto (la cancha va abajo)
+	draw_set_transform(desplazo)
 	_dibujar_estadio()
 	_dibujar_arco(-1, false)
 	_dibujar_arco(1, false)
@@ -809,6 +852,7 @@ func _draw():
 	_dibujar_clima()
 	_dibujar_hud()
 	if tactil and estado in ["juego", "previa", "gol"]:
+		draw_set_transform(Vector2(0, extra))   # los botones, abajo
 		_dibujar_tactil()
 
 func _dibujar_estadio():
@@ -907,37 +951,132 @@ func _dibujar_estadio():
 		var s := 1.0 if lado == 0.0 else -1.0
 		draw_polyline(PackedVector2Array([Vector2(lado, y0 + 50), Vector2(lado + s * 200, y0 + 50), Vector2(lado + s * 230, H - 50), Vector2(lado, H - 50)]), linea, 3)
 
-## Tribunas dibujadas (por ahora sin público). Cada estadio usa una según su número.
-## Por cada imagen: borde de arriba y de abajo del cartel largo (en píxeles de la imagen);
-## el de abajo queda pegado al borde de atrás de la cancha.
+## Tribunas dibujadas. Cada estadio usa una según su número.
+## Por cada imagen: borde de arriba y de abajo del cartel largo, y de arriba y de abajo de la
+## zona de asientos donde va la hinchada (en píxeles de la imagen). El borde de abajo del
+## cartel queda pegado al borde de atrás de la cancha.
 const TRIBUNAS := [
-	["res://assets/cancha/tribuna.png", 511.0, 583.0],
-	["res://assets/cancha/tribuna2.png", 623.0, 688.0],
+	["res://assets/cancha/tribuna.png", 511.0, 583.0, 285.0, 500.0],
+	["res://assets/cancha/tribuna2.png", 623.0, 688.0, 335.0, 512.0],
 ]
 var tribuna_cartel := Vector2.ZERO   # (arriba, abajo) de la tribuna elegida
+var tribuna_asientos := Vector2.ZERO # (arriba, abajo) de los asientos
+var zonas_asientos: Array = []       # Rect2 de cada bandeja con gente (en píxeles de la imagen)
+## Tribuna genérica para los clubes sin tribuna propia: la imagen base más dos capas grises
+## (las butacas rojas y las negras del original) que se pintan al dibujar con los dos colores del
+## dueño del estadio (modulate), así sirve para cualquier club sin costo de carga.
+const TRIBUNA_GENERICA := ["res://assets/cancha/tribuna_generica.png", 900.0, 964.0,
+	[Rect2(90, 470, 1500, 140), Rect2(70, 725, 1530, 140)],
+	[[459, 90, 1590], [501, 90, 1590], [538, 90, 1590], [581, 90, 1590], [617, 90, 1590], [726, 70, 1600], [769, 70, 1600], [813, 70, 1600], [858, 70, 1600]],
+	["res://assets/cancha/tribuna_generica_c1.png", "res://assets/cancha/tribuna_generica_c2.png"]]
+var filas_tribuna: Array = []        # [y de los pies, x desde, x hasta] de cada fila, apoyada en un escalón
+var capas_tribuna: Array = []        # [textura, color] que van encima de la tribuna genérica
+var tribuna_sin_cielo := false       # las tribunas propias tienen el cielo transparente: se pinta aparte
+var estrellas: Array = []
+## Tribunas propias de algunos clubes (por id): imagen, arriba y abajo del cartel, y las bandejas
+## (Rect2 en píxeles de la imagen) donde va la gente, para no tapar barandas ni palcos. Vienen con
+## el cielo transparente: lo que se ve de cielo lo pinta _dibujar_cielo.
+const TRIBUNAS_CLUB := {
+	boca_juniors = ["res://assets/cancha/tribuna_boca.png", 752.0, 816.0,
+		[Rect2(15, 235, 1395, 110), Rect2(15, 415, 1395, 110), Rect2(15, 590, 1395, 110)],
+		[[243, 15, 1410], [289, 15, 1410], [316, 15, 1410], [469, 15, 1410], [497, 15, 1410], [614, 15, 1410], [640, 15, 1410], [676, 15, 1410]]],
+	river_plate = ["res://assets/cancha/tribuna_river.png", 822.0, 886.0,
+		[Rect2(0, 262, 1671, 110), Rect2(0, 501, 1671, 35), Rect2(0, 650, 1671, 110)],
+		[[269, 0, 1671], [294, 0, 1671], [323, 0, 1671], [347, 0, 1671], [380, 0, 1671], [524, 0, 1671], [642, 0, 1671], [676, 0, 1671], [705, 0, 1671], [733, 0, 1671], [761, 0, 1671]]],
+	racing_club = ["res://assets/cancha/tribuna_racing.png", 916.0, 980.0,
+		[Rect2(0, 560, 1672, 110), Rect2(0, 782, 1672, 105)],
+		[[594, 0, 1672], [632, 0, 1672], [670, 0, 1672], [803, 0, 1672], [841, 0, 1672], [878, 0, 1672]]],
+	independiente = ["res://assets/cancha/tribuna_independiente.png", 876.0, 940.0,
+		[Rect2(125, 440, 1415, 140), Rect2(100, 700, 1505, 140)],
+		[[421, 125, 1540], [454, 125, 1540], [480, 125, 1540], [511, 125, 1540], [544, 125, 1540], [577, 125, 1540], [708, 100, 1605], [740, 100, 1605], [770, 100, 1605], [799, 100, 1605], [833, 100, 1605]]],
+	san_lorenzo = ["res://assets/cancha/tribuna_san_lorenzo.png", 896.0, 960.0,   # una bandeja que se abre hacia abajo
+		[Rect2(130, 455, 1412, 105), Rect2(105, 560, 1460, 105), Rect2(70, 665, 1530, 105), Rect2(45, 770, 1580, 90)],
+		[[458, 130, 1542], [486, 130, 1542], [517, 130, 1542], [551, 130, 1542], [586, 105, 1565], [621, 105, 1565], [657, 105, 1565], [695, 70, 1600], [733, 70, 1600], [771, 70, 1600], [810, 45, 1625], [850, 45, 1625]]],
+	velez_sarsfield = ["res://assets/cancha/tribuna_velez.png", 892.0, 956.0,
+		[Rect2(100, 432, 1470, 140), Rect2(115, 662, 1440, 105), Rect2(60, 767, 1550, 70)],
+		[[447, 100, 1570], [485, 100, 1570], [524, 100, 1570], [562, 100, 1570], [666, 115, 1555], [706, 115, 1555], [747, 115, 1555], [790, 60, 1610], [835, 60, 1610]]],
+	rosario_central = ["res://assets/cancha/tribuna_central.png", 900.0, 964.0,
+		[Rect2(85, 470, 1510, 140), Rect2(55, 720, 1560, 140)],
+		[[480, 85, 1595], [515, 85, 1595], [548, 85, 1595], [582, 85, 1595], [614, 85, 1595], [719, 55, 1615], [753, 55, 1615], [789, 55, 1615], [824, 55, 1615], [861, 55, 1615]]],
+	newell_s_old_boys = ["res://assets/cancha/tribuna_newells.png", 860.0, 924.0,   # bandeja de arriba escalonada
+		[Rect2(545, 245, 580, 35), Rect2(435, 280, 800, 35), Rect2(320, 315, 1030, 35), Rect2(130, 350, 1415, 175),
+		Rect2(130, 640, 1415, 105), Rect2(85, 745, 1500, 70)],
+		[[267, 545, 1125], [297, 435, 1235], [338, 320, 1350], [366, 130, 1545], [398, 130, 1545], [432, 130, 1545], [467, 130, 1545], [500, 130, 1545], [535, 130, 1545], [638, 130, 1545], [662, 130, 1545], [693, 130, 1545], [724, 130, 1545], [756, 85, 1585], [789, 85, 1585], [822, 85, 1585]]],
+}
+var tirantes: Array = []             # {arriba, abajo (x en la imagen), color, fase}
 
 func _elegir_tribuna():
 	var lista := TRIBUNAS.filter(func(x): return ResourceLoader.exists(x[0]))
 	if lista.is_empty():
 		return
-	var elegida: Array = lista[Partida.estadio % lista.size()]
+	var elegida: Array = lista[Partida.numero_estadio() % lista.size()]
 	tex_tribuna = load(elegida[0])
 	tribuna_cartel = Vector2(elegida[1], elegida[2])
+	zonas_asientos = [Rect2(0, elegida[3], tex_tribuna.get_width(), elegida[4] - elegida[3])]
+	var propia: Array = TRIBUNAS_CLUB.get(Partida._estadio_real().club, [])
+	if propia.is_empty() and ResourceLoader.exists(TRIBUNA_GENERICA[0]):
+		propia = TRIBUNA_GENERICA
+		var col := Partida.colores_estadio()
+		for k in 2:
+			capas_tribuna.append([load(TRIBUNA_GENERICA[5][k]), col[k]])
+	if not propia.is_empty() and ResourceLoader.exists(propia[0]):
+		tex_tribuna = load(propia[0])
+		tribuna_cartel = Vector2(propia[1], propia[2])
+		zonas_asientos = propia[3]
+		filas_tribuna = propia[4]
+		tribuna_sin_cielo = true
+		for i in 40:
+			estrellas.append(Vector3(randf() * W, randf() * 260.0, randf_range(0.3, 1.0)))
+	tribuna_asientos = Vector2(zonas_asientos[0].position.y, zonas_asientos[-1].end.y)
+
+## Escala de la tribuna: cubre todo el ancho y llega hasta arriba de la pantalla (centrada).
+func _esc_tribuna() -> float:
+	if tribuna_sin_cielo:   # tienen el cielo aparte: alcanza con cubrir el ancho
+		return maxf(W / tex_tribuna.get_width(), CANCHA_Y_DESTINO / tribuna_cartel.y)
+	return maxf(W / tex_tribuna.get_width(), (CANCHA_Y_DESTINO + extra) / tribuna_cartel.y)
+
+## Cielo detrás de las tribunas propias (que vienen sin cielo): un degradé de arriba al horizonte
+## según el horario (noche con estrellas, día celeste, atardecer naranja) y gris si llueve o hay
+## tormenta (más claro si nieva).
+const CIELOS := [   # [arriba, horizonte] para noche, día y atardecer
+	[Color("050a1f"), Color("1b2a5c")], [Color("2f86d8"), Color("b4e1f7")], [Color("3b3a78"), Color("f59a5a")]]
+
+func _dibujar_cielo():
+	var c: Array = CIELOS[horario]
+	if clima in [1, 4]:
+		c = [Color("17191f"), Color("3a3f48")] if horario == 0 else [Color("4a4f58"), Color("8a9099")]
+	elif clima == 2:
+		c = [Color("1d2230"), Color("4a5468")] if horario == 0 else [Color("9aa3ae"), Color("d5dade")]
+	var abajo := CANCHA_Y_DESTINO
+	draw_polygon(PackedVector2Array([Vector2(0, -extra), Vector2(W, -extra), Vector2(W, abajo), Vector2(0, abajo)]),
+		PackedColorArray([c[0], c[0], c[1], c[1]]))
+	if horario == 0 and clima in [0, 3]:
+		for e in estrellas:
+			var brillo: float = e.z * (0.7 + 0.3 * sin(t * 2.0 + e.x))
+			draw_rect(Rect2(e.x, e.y - extra, 2, 2), Color(1, 1, 1, brillo))
+	elif horario == 1 and clima in [0, 3]:
+		draw_circle(Vector2(W * 0.82, 40 - extra), 26, Color("fff3b0"))
+		draw_circle(Vector2(W * 0.82, 40 - extra), 40, Color(1, 0.95, 0.7, 0.25))
 
 func _dibujar_tribuna():
 	var TRIBUNA_CARTEL_ARRIBA := tribuna_cartel.x
 	var TRIBUNA_CARTEL_ABAJO := tribuna_cartel.y
-	# escala para cubrir todo el ancho y llegar hasta arriba de la pantalla (centrada)
-	var esc := maxf(W / tex_tribuna.get_width(), CANCHA_Y_DESTINO / TRIBUNA_CARTEL_ABAJO)
+	var esc := _esc_tribuna()
 	var arriba := CANCHA_Y_DESTINO - TRIBUNA_CARTEL_ABAJO * esc
 	var ancho := tex_tribuna.get_width() * esc
 	var tinte: Color = [Color.WHITE, Color(1, 1, 1), Color(1.0, 0.86, 0.76)][horario]
 	if clima in [1, 4]:
 		tinte = tinte.darkened(0.25)
+	if tribuna_sin_cielo:
+		_dibujar_cielo()
 	draw_texture_rect(tex_tribuna, Rect2((W - ancho) / 2, arriba, ancho, tex_tribuna.get_height() * esc), false, tinte)
-	if horario == 1 and clima in [0, 3]:
+	for capa in capas_tribuna:   # tribuna genérica: butacas con los colores del club
+		draw_texture_rect(capa[0], Rect2((W - ancho) / 2, arriba, ancho, tex_tribuna.get_height() * esc), false, capa[1] * tinte)
+	_dibujar_hinchada(Vector2((W - ancho) / 2, arriba), esc, tinte)
+	_dibujar_bengalas(Vector2((W - ancho) / 2, arriba), esc, tinte)
+	if horario == 1 and clima in [0, 3] and not tribuna_sin_cielo:
 		# de día: aclarar el cielo nocturno de la imagen
-		draw_rect(Rect2(0, 0, W, arriba + 110 * esc), Color(0.5, 0.78, 0.95, 0.35))
+		draw_rect(Rect2(0, -extra, W, arriba + extra + 110 * esc), Color(0.5, 0.78, 0.95, 0.35))
 	# publicidad sobre el cartel largo
 	var y_cartel := arriba + TRIBUNA_CARTEL_ARRIBA * esc
 	var alto := (TRIBUNA_CARTEL_ABAJO - TRIBUNA_CARTEL_ARRIBA) * esc
@@ -954,6 +1093,268 @@ func _dibujar_tribuna():
 		var txt: String = PUBLICIDAD[posmod(i + int(t * 40.0 / paso), PUBLICIDAD.size())]
 		draw_string_outline(fuente, Vector2(x, y_cartel + alto * 0.72), txt, HORIZONTAL_ALIGNMENT_CENTER, paso, int(alto * 0.55), 5, Color(1, 1, 1, 0.8))
 		draw_string(fuente, Vector2(x, y_cartel + alto * 0.72), txt, HORIZONTAL_ALIGNMENT_CENTER, paso, int(alto * 0.55), col)
+
+## La hinchada local sobre los asientos de la tribuna: hinchas dibujados con ropa blanca
+## (assets/hinchada: el morocho, el pelado y el rasta, en partes iguales) teñidos con los colores del local según
+## su máscara *_ropa.png (rojo = camiseta, bandera, bombo y trapo; verde = pantalón; las zapatillas
+## quedan blancas). Cada hincha tiene un papel (común, con trapo, con bombo o con bandera) y una pose
+## para cada momento: normal, festejo (gol del local) y bronca (gol del visitante), alternando dos
+## cuadros. Para que ande fluido en placas flojas y en celulares no se dibujan uno por uno: al empezar
+## se "hornea" una imagen por fila, momento y compás (las filas de adelante tapan a las de atrás);
+## cada cuadro dibuja solo esas ~6 imágenes.
+const HINCHA_ALTO := 46.0          # alto de un hincha, en píxeles de la tribuna
+const FILA_ALTO := 35.0            # separación de filas: deja ver la camiseta del de atrás
+## Por tipo: tira de cuadros, máscara de ropa, cantidad de cuadros, dónde está la cabeza (fracción
+## del ancho del cuadro) y las poses: pares [compás A, compás B] para [normal, festejo, bronca];
+## cada hincha elige uno de cada lista.
+const TIPOS_HINCHA := [
+	{img = "res://assets/hinchada/hincha.png", ropa = "res://assets/hinchada/hincha_ropa.png", cuadros = 34, cabeza = 0.53, poses = {
+		comun = [[[0, 1], [2, 9], [10, 11], [12, 21], [22, 23], [3, 0]], [[4, 5], [6, 7], [8, 5], [23, 4]], [[13, 14], [14, 15], [17, 18], [19, 20], [16, 17]]],
+		trapo = [[[0, 1], [2, 9], [10, 11], [22, 23]], [[24, 25]], [[17, 18], [19, 20]]],
+		bombo = [[[27, 28]], [[28, 29], [27, 29]], [[26, 26]]],
+		bandera = [[[30, 31]], [[32, 33], [31, 32]], [[30, 30]]]}},
+	{img = "res://assets/hinchada/pelado.png", ropa = "res://assets/hinchada/pelado_ropa.png", cuadros = 35, cabeza = 0.383, poses = {
+		comun = [[[0, 1], [2, 9], [10, 11], [12, 21], [22, 23], [16, 4]], [[5, 6], [7, 8], [6, 7], [23, 5], [3, 5]], [[13, 14], [14, 15], [17, 18], [19, 20], [18, 19]]],
+		trapo = [[[0, 1], [2, 9], [10, 11], [22, 23]], [[24, 25]], [[18, 19], [17, 20]]],
+		bombo = [[[27, 28]], [[28, 29], [29, 30]], [[26, 26]]],
+		bandera = [[[31, 34]], [[32, 33], [33, 32]], [[31, 31]]]}},
+	{img = "res://assets/hinchada/rasta.png", ropa = "res://assets/hinchada/rasta_ropa.png", cuadros = 35, cabeza = 0.51, poses = {
+		comun = [[[0, 1], [2, 9], [10, 11], [12, 21], [4, 0], [16, 12]], [[5, 7], [6, 8], [7, 6], [8, 5]], [[13, 14], [14, 15], [18, 19], [17, 20], [15, 13]]],
+		trapo = [[[22, 23], [0, 1], [23, 22]], [[24, 25]], [[18, 19], [17, 20]]],
+		bombo = [[[26, 27]], [[28, 29], [29, 30]], [[26, 26]]],
+		bandera = [[[31, 34]], [[32, 33], [33, 32]], [[31, 31]]]}},
+]
+var hinchas: Array = []              # {x, fila, tipo, variante, poses: [[a, b] x 3], desfase}
+var hinchas_filas: Array = []        # y de los pies de cada fila (en píxeles de la tribuna)
+var hinchada_tex: Array = []         # [momento][compás][fila] -> ImageTexture
+
+func _armar_hinchas(hc: Array, asistencia := 1.0):
+	var tipos := []
+	for k in TIPOS_HINCHA.size():
+		if ResourceLoader.exists(TIPOS_HINCHA[k].img):
+			tipos.append(k)
+	if tipos.is_empty():
+		return
+	# con la tribuna sin llenar quedan huecos: manchones vacíos (ruido) más algún asiento suelto,
+	# y la gente se junta un poco más en el centro
+	var ruido := FastNoiseLite.new()
+	ruido.seed = randi()
+	ruido.frequency = 0.012
+	# filas: las de la tribuna (cada una apoyada en el borde de un escalón) o, si no tiene, una cada
+	# FILA_ALTO dentro de cada zona de asientos
+	var filas := filas_tribuna.duplicate()
+	if filas.is_empty():
+		for z: Rect2 in zonas_asientos:
+			for fz in int(z.size.y / FILA_ALTO):
+				filas.append([z.position.y + (fz + 1) * FILA_ALTO + 4, z.position.x, z.end.x])
+	for f in filas.size():
+		var pie: float = filas[f][0]
+		var desde: float = filas[f][1]
+		var hasta: float = filas[f][2]
+		hinchas_filas.append(pie)
+		var x := desde + fmod(f * 12.0, 24.0)
+		while x < hasta:
+			var r := randf()
+			var papel := "bombo" if r < 0.04 else ("bandera" if r < 0.10 else ("trapo" if r < 0.18 else "comun"))
+			var tipo: int = tipos.pick_random()
+			var poses := []
+			for momento in 3:
+				poses.append(TIPOS_HINCHA[tipo].poses[papel][momento].pick_random())
+			# variante de ropa (ver _hornear_hinchada): casi todos con los colores del club
+			var variante: int = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5].pick_random()
+			var vacio := ruido.get_noise_2d(x, f * 40.0) * 0.6 + randf() * 0.4 + absf((x - desde) / (hasta - desde) - 0.5) * 0.4
+			hinchas.append({x = x, fila = f, tipo = tipo, variante = variante, poses = poses, desfase = randi() % 2, vacio = vacio})
+			x += randf_range(21, 27)
+	if asistencia < 1.0:   # quedan los que tienen menos "vacío", tantos como la asistencia
+		hinchas.sort_custom(func(a, b): return a.vacio < b.vacio)
+		hinchas.resize(int(round(hinchas.size() * asistencia)))
+		hinchas.sort_custom(func(a, b): return a.x < b.x if a.fila == b.fila else a.fila < b.fila)
+	_hornear_hinchada(hc)
+
+## Tira de cuadros de un tipo de hincha, achicada al alto fh y teñida con cada variante de ropa.
+func _tiras_teñidas(tipo: Dictionary, fh: int, variantes: Array) -> Array:
+	var base := (load(tipo.img) as Texture2D).get_image()
+	var mascara := (load(tipo.ropa) as Texture2D).get_image()
+	var fw := int(round(fh * float(base.get_width()) / tipo.cuadros / base.get_height()))
+	for img in [base, mascara]:
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(fw * tipo.cuadros, fh, Image.INTERPOLATE_LANCZOS if img == base else Image.INTERPOLATE_BILINEAR)
+	var m := mascara.get_data()
+	var teñibles := PackedInt32Array()
+	for i in range(0, m.size(), 4):
+		if m[i] > 3 or m[i + 1] > 3:
+			teñibles.append(i)
+	var tiras := []
+	for v in variantes:
+		var d := base.get_data()
+		var cam: Color = v[0]
+		var pan: Color = v[1]
+		for i in teñibles:
+			var kc := m[i] / 255.0
+			var kp := m[i + 1] / 255.0
+			for c in 3:
+				d[i + c] = int(d[i + c] * lerpf(1.0, cam[c], kc) * lerpf(1.0, pan[c], kp))
+		tiras.append(Image.create_from_data(base.get_width(), base.get_height(), false, Image.FORMAT_RGBA8, d))
+	return [fw, tiras]
+
+func _hornear_hinchada(hc: Array):
+	var esc := _esc_tribuna()
+	var fh := int(round(HINCHA_ALTO * esc))
+	# variantes de ropa [camiseta, pantalón]
+	var variantes := [[hc[0], hc[1]], [hc[0], hc[0]], [hc[1], hc[0]], [hc[1], hc[1]], [Color.WHITE, hc[0]], [Color("2b2b33"), Color("2b2b33")]]
+	var por_tipo := {}
+	for h in hinchas:
+		if not por_tipo.has(h.tipo):
+			por_tipo[h.tipo] = _tiras_teñidas(TIPOS_HINCHA[h.tipo], fh, variantes)
+	var ancho := int(ceil(tex_tribuna.get_width() * esc))
+	hinchada_tex = []
+	for momento in 3:
+		var compases := []
+		for compas in 2:
+			var filas_img := []
+			for f in hinchas_filas.size():
+				filas_img.append(Image.create_empty(ancho, fh, false, Image.FORMAT_RGBA8))
+			for h in hinchas:
+				var fw: int = por_tipo[h.tipo][0]
+				var cuadro: int = h.poses[momento][(compas + h.desfase) % 2]
+				var x := int(h.x * esc - fw * TIPOS_HINCHA[h.tipo].cabeza)
+				filas_img[h.fila].blend_rect(por_tipo[h.tipo][1][h.variante], Rect2i(cuadro * fw, 0, fw, fh), Vector2i(x, 0))
+			compases.append(filas_img.map(func(img): return ImageTexture.create_from_image(img)))
+		hinchada_tex.append(compases)
+
+func _dibujar_hinchada(origen: Vector2, esc: float, tinte: Color):
+	var luz := tinte.darkened(0.1 if horario == 1 else 0.3)
+	if not hinchada_tex.is_empty():
+		var momento := 1 if festejo > 0.2 else (2 if bronca > 0.2 else 0)
+		var periodo: float = [0.38, 0.16, 0.55][momento]
+		var salto: float = [1.5, 7.0, 0.5][momento] * esc
+		for f in hinchas_filas.size():   # de atrás para adelante
+			var compas := (int(t / periodo) + f) % 2
+			var dy := absf(sin(t * (3.0 + festejo * 7.0) + f * 0.8)) * salto
+			draw_texture(hinchada_tex[momento][compas][f], origen + Vector2(0, (hinchas_filas[f] - HINCHA_ALTO) * esc - dy), luz)
+	_dibujar_tirantes(origen, esc, luz)
+
+## Tirantes: tiras largas con los colores del club que bajan desde arriba de la tribuna hasta la
+## baranda, por encima de la gente. Van juntos en el centro, abiertos en abanico y alternando los
+## dos colores (7 con mucha gente, 5 o 3 con menos), y se mecen con el viento.
+const TIRANTE_ANCHO := 20.0          # en píxeles de la tribuna
+const TIRANTE_SEPARACION := 46.0
+
+func _armar_tirantes(hc: Array, asistencia: float):
+	var n := 7 if asistencia >= 0.75 else (5 if asistencia >= 0.45 else 3)
+	var alto := tribuna_asientos.y - tribuna_asientos.x
+	var medio: float = zonas_asientos[0].get_center().x
+	for k in n:
+		var d := k - (n - 1) / 2.0      # 0 en el del medio; negativo a la izquierda
+		var x := medio + d * TIRANTE_SEPARACION
+		tirantes.append({arriba = x, abajo = x + d * 0.12 * alto, color = hc[k % 2], fase = randf() * TAU})
+
+func _dibujar_tirantes(origen: Vector2, esc: float, luz: Color):
+	const TRAMOS := 10
+	var y0 := tribuna_asientos.x - 6.0
+	var y1 := tribuna_asientos.y - 4.0
+	var deriva := viento * 0.004
+	for ti in tirantes:
+		var izq := PackedVector2Array()
+		var der := PackedVector2Array()
+		for i in TRAMOS + 1:
+			var s := float(i) / TRAMOS
+			var panza := sin(s * PI) * (sin(t * 1.3 + ti.fase) * 5.0 + deriva)   # se mece, más en el medio
+			var x: float = lerpf(ti.arriba, ti.abajo, s) + panza
+			var y := lerpf(y0, y1, s)
+			var a := TIRANTE_ANCHO * lerpf(0.85, 1.15, s) / 2.0    # un poco más ancho abajo (más cerca)
+			izq.append(origen + Vector2(x - a, y) * esc)
+			der.append(origen + Vector2(x + a, y) * esc)
+		der.reverse()
+		var sombra := izq + der
+		for i in sombra.size():
+			sombra[i] += Vector2(3, 3) * esc
+		draw_colored_polygon(sombra, Color(0, 0, 0, 0.3))
+		var col: Color = ti.color * luz
+		var n := izq.size()
+		for i in TRAMOS:   # pliegues: cada tramo con un poco más o menos de luz
+			var pl := 1.0 - 0.18 * absf(sin(i * 1.7 + ti.fase + t * 0.8))
+			draw_colored_polygon(PackedVector2Array([izq[i], izq[i + 1], der[n - 2 - i], der[n - 1 - i]]), Color(col.r * pl, col.g * pl, col.b * pl))
+		draw_polyline(izq, col.darkened(0.35), 1.5 * esc)
+		var reverso := der.duplicate()
+		reverso.reverse()
+		draw_polyline(reverso, col.lightened(0.25), 1.5 * esc)
+
+## Bengalas: de a ratos (y siempre con un gol del local) alguien de la tribuna prende una y sale
+## humo del color del club, de un costado, del medio o de los dos lados a la vez. El humo son
+## manchas redondas difusas (una sola textura, así se dibujan todas juntas) que suben, se
+## agrandan, se las lleva el viento y se apagan. Con menos público hay menos bengalas.
+const BENGALA_CADA := Vector2(10.0, 28.0)   # segundos entre bengalas (con la cancha llena)
+const HUMO_MAX := 150                        # tope de manchas de humo a la vez
+var bengalas: Array = []    # {x, y (en píxeles de la tribuna), color, vida}
+var humo: Array = []        # {pos, vel, r, vida, dur, color}
+var proxima_bengala := randf_range(6.0, 16.0)
+var tex_humo: Texture2D
+
+func _tirar_bengalas(n: int):
+	if hinchas_filas.is_empty() or tex_tribuna == null:
+		return
+	var hc := Partida.colores_hinchada()
+	var zonas := [[0.05, 0.3], [0.38, 0.62], [0.7, 0.95]]
+	zonas.shuffle()
+	for i in mini(n, 3):
+		var z: Array = zonas[i]
+		var zona: Rect2 = zonas_asientos[0]
+		bengalas.append({x = zona.position.x + zona.size.x * randf_range(z[0], z[1]), y = hinchas_filas[randi() % hinchas_filas.size()] - HINCHA_ALTO * 0.75,
+			color = hc[randi() % 2], vida = randf_range(5.0, 9.0), emitir = 0.0})
+
+func _actualizar_bengalas(dt: float):
+	proxima_bengala -= dt
+	if proxima_bengala <= 0.0:
+		_tirar_bengalas(1 if randf() < 0.6 else 2)
+		proxima_bengala = randf_range(BENGALA_CADA.x, BENGALA_CADA.y) / maxf(Partida.asistencia(), 0.3)
+	for b in bengalas:
+		b.vida -= dt
+		b.emitir -= dt
+		while b.emitir <= 0.0 and humo.size() < HUMO_MAX:
+			b.emitir += 0.1
+			humo.append({pos = Vector2(b.x + randf_range(-6, 6), b.y), vel = Vector2(randf_range(-16, 16), randf_range(-60, -40)),
+				r = randf_range(12, 17), vida = 0.0, dur = randf_range(3.4, 4.6), color = b.color})
+		b.emitir = maxf(b.emitir, 0.0)
+	bengalas = bengalas.filter(func(b): return b.vida > 0.0)
+	var deriva := viento * 0.03 + 6.0
+	for h in humo:
+		h.vida += dt
+		h.pos += (h.vel + Vector2(deriva * minf(h.vida, 1.5), 0)) * dt
+		h.vel.y *= 1.0 - 0.35 * dt
+		h.r += dt * 24.0
+	humo = humo.filter(func(h): return h.vida < h.dur)
+
+func _dibujar_bengalas(origen: Vector2, esc: float, tinte: Color):
+	if humo.is_empty() and bengalas.is_empty():
+		return
+	if tex_humo == null:
+		var g := GradientTexture2D.new()
+		g.width = 64
+		g.height = 64
+		g.fill = GradientTexture2D.FILL_RADIAL
+		g.fill_from = Vector2(0.5, 0.5)
+		g.fill_to = Vector2(1.0, 0.5)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gr.add_point(0.5, Color(1, 1, 1, 0.55))
+		g.gradient = gr
+		tex_humo = g
+	for h in humo:
+		var k: float = h.vida / h.dur
+		var a := 0.7 * minf(1.0, h.vida * 3.0) * (1.0 - k) * (1.0 - k * 0.5)
+		var c: Color = h.color.lerp(Color(0.85, 0.85, 0.85), k * 0.35) * tinte
+		c.a = a
+		var r: float = h.r * esc
+		draw_texture_rect(tex_humo, Rect2(origen + h.pos * esc - Vector2(r, r), Vector2(r, r) * 2), false, c)
+	for b in bengalas:   # el fuego de la bengala, que titila
+		var r := (11.0 + sin(t * 37.0 + b.x) * 2.0 + randf() * 1.5) * esc
+		var p: Vector2 = origen + Vector2(b.x, b.y) * esc
+		draw_texture_rect(tex_humo, Rect2(p - Vector2(r, r) * 2, Vector2(r, r) * 4), false, Color(1.0, 0.35, 0.15, 0.55))
+		draw_texture_rect(tex_humo, Rect2(p - Vector2(r, r), Vector2(r, r) * 2), false, Color(1.0, 0.9, 0.6, 0.95))
 
 ## Carteles de publicidad (imágenes en assets/publicidad): dos a la vez sobre el cartel largo;
 ## cada CARTEL_SEGUNDOS se funden (baja la opacidad) y aparece el siguiente.
@@ -1056,7 +1457,7 @@ func _elegir_cancha():
 	var lista := CANCHAS.filter(func(x): return ResourceLoader.exists(x[0]))
 	if lista.is_empty():
 		return
-	var c: Array = lista[(Partida.estadio + 1) % lista.size()]
+	var c: Array = lista[(Partida.numero_estadio() + 1) % lista.size()]
 	tex_cancha = load(c[0])
 	CANCHA_Y_ORIGEN = c[1]
 	CANCHA_MEDIO = c[2]
@@ -1105,9 +1506,9 @@ func _dibujar_arco(lado: int, frente: bool):
 		draw_line(Vector2(x_palo - 2, TRAVESANO), Vector2(x_palo - 2, SUELO), Color(0.75, 0.75, 0.8), 3)
 
 func _sombra(x: float, r: float):
-	draw_set_transform(Vector2(x, SUELO + 2), 0, Vector2(1, 0.25))
+	draw_set_transform(Vector2(x, SUELO + 2 + extra), 0, Vector2(1, 0.25))
 	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.3))
-	draw_set_transform(Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10)
+	draw_set_transform(desplazo)
 
 func _dibujar_pelota():
 	var p := pelota
@@ -1139,7 +1540,7 @@ func _dibujar_jugador(j: Dictionary):
 	if spr:
 		var c := _cuadro(j)
 		var giro := sin(t * 18) * 0.2 if j.mareado > 0 else 0.0
-		draw_set_transform(desplazo + j.pos, giro, Vector2(j.lado, 1))
+		draw_set_transform(desplazo + j.pos, giro, Vector2(j.mira, 1))
 		if j.poder_listo:
 			draw_circle(Vector2(20, 55), 22 + sin(t * 30) * 3, Color(1, 0.5, 0.1, 0.5))
 		draw_texture_rect_region(spr, Rect2(-CABEZA, Vector2(CUADRO, CUADRO)), Rect2(c * CUADRO, 0, CUADRO, CUADRO))
@@ -1152,7 +1553,7 @@ func _dibujar_jugador(j: Dictionary):
 	var b := _botin(j)
 	# botín
 	var ang: float = (b - j.pos).angle() - PI / 2
-	draw_set_transform(b + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10, ang, Vector2(1, 1))
+	draw_set_transform(b + desplazo, ang, Vector2(1, 1))
 	if j.poder_listo:
 		draw_circle(Vector2.ZERO, BOTIN_R + 9 + sin(t * 30) * 3, Color(1, 0.5, 0.1, 0.55))
 	var bota := PackedVector2Array()
@@ -1161,23 +1562,15 @@ func _dibujar_jugador(j: Dictionary):
 	draw_colored_polygon(bota, j.color)
 	draw_polyline(bota + PackedVector2Array([bota[0]]), Estilo.TINTA, 2)
 	draw_line(Vector2(-12 * j.lado, 14), Vector2(22 * j.lado, 14), Color.WHITE, 3)
-	draw_set_transform(Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10)
-	# cabeza: el retrato recortado en círculo (mira hacia el arco que ataca)
-	var pts := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	var tex: Texture2D = j.tex
-	var tw := float(tex.get_width())
-	var th := float(tex.get_height())
-	var lado_uv := minf(tw, th) * 0.92
-	var centro_uv := Vector2(tw / 2, lado_uv / 2 + th * 0.02)
+	draw_set_transform(desplazo)
+	# cabeza dibujada (solo si falta el jugador dibujado): piel, pelo y ojos mirando al arco que ataca
 	var mareo := sin(t * 18) * 0.25 if j.mareado > 0 else 0.0
-	for i in 32:
-		var a := TAU * i / 32.0
-		var d := Vector2(cos(a), sin(a))
-		pts.append(j.pos + d.rotated(mareo) * R)
-		var u := centro_uv + Vector2(d.x * (1 if j.lado == 1 else -1), d.y) * lado_uv / 2
-		uvs.append(Vector2(u.x / tw, u.y / th))
-	draw_colored_polygon(pts, Color.WHITE, uvs, tex)
+	draw_circle(j.pos, R, Color("e0ac7e"))
+	draw_arc(j.pos, R - 6, PI + 0.35 + mareo, TAU - 0.35 + mareo, 16, Color("3a2416"), 12)
+	for k in [-1, 1]:
+		var ojo: Vector2 = j.pos + Vector2((6 + k * 9) * j.mira, -2).rotated(mareo)
+		draw_circle(ojo, 4, Color.WHITE)
+		draw_circle(ojo + Vector2(2 * j.mira, 0), 2, Estilo.TINTA)
 	draw_arc(j.pos, R, 0, TAU, 40, Estilo.TINTA, 4)
 	draw_arc(j.pos, R - 3, deg_to_rad(200), deg_to_rad(250), 8, Color(1, 1, 1, 0.5), 3)
 	# camiseta: una franja de color debajo del mentón
@@ -1282,11 +1675,11 @@ func _dibujar_carteles():
 		var entra := clampf((2.4 - cartel_t) * 6, 0.0, 1.0) if cartel_t > 1.0 else 1.0
 		var a := clampf(cartel_t * 3, 0.0, 1.0)
 		var tam := int(64 * lerpf(1.6, 1.0, entra))
-		draw_string_outline(fuente, Vector2(0, 280), cartel, HORIZONTAL_ALIGNMENT_CENTER, W, tam, 16, Color(Estilo.TINTA, a))
-		draw_string(fuente, Vector2(0, 280), cartel, HORIZONTAL_ALIGNMENT_CENTER, W, tam, Color(Estilo.ORO, a))
+		draw_string_outline(fuente, Vector2(0, 280 + extra / 2), cartel, HORIZONTAL_ALIGNMENT_CENTER, W, tam, 16, Color(Estilo.TINTA, a))
+		draw_string(fuente, Vector2(0, 280 + extra / 2), cartel, HORIZONTAL_ALIGNMENT_CENTER, W, tam, Color(Estilo.ORO, a))
 		if cartel_sub != "":
-			draw_string_outline(fuente, Vector2(0, 326), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, 8, Color(Estilo.TINTA, a))
-			draw_string(fuente, Vector2(0, 326), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, Color(1, 1, 1, a))
+			draw_string_outline(fuente, Vector2(0, 326 + extra / 2), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, 8, Color(Estilo.TINTA, a))
+			draw_string(fuente, Vector2(0, 326 + extra / 2), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, Color(1, 1, 1, a))
 
 func _dibujar_tactil():
 	var nombres := {izq = "◀", der = "▶", patada = "PATEAR", salto = "▲", poder = "PODER"}
@@ -1305,7 +1698,7 @@ func _dibujar_tactil():
 func _armar_clima():
 	var n: int = [0, 170, 130, 0, 230][clima]
 	for i in n:
-		gotas.append(Vector2(randf() * W, randf() * H))
+		gotas.append(Vector2(randf() * W, randf() * (H + extra)))
 
 func _mover_clima(dt: float):
 	if clima in [1, 4] and estado == "juego":
@@ -1324,7 +1717,7 @@ func _mover_clima(dt: float):
 		var g: Vector2 = gotas[i]
 		g.y += caida * dt
 		g.x += (viento * 0.25 + (sin(t * 2 + i) * 30.0 if clima == 2 else 0.0)) * dt
-		if g.y > H:
+		if g.y > H + extra:
 			g = Vector2(randf() * W, -10)
 		g.x = fposmod(g.x, W)
 		gotas[i] = g
@@ -1338,7 +1731,7 @@ func _dibujar_clima():
 		for g in gotas:
 			draw_circle(g, 2.5, Color(1, 1, 1, 0.85))
 	if relampago > 0.0:
-		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, relampago * 0.45))
+		draw_rect(Rect2(0, 0, W, H + extra), Color(1, 1, 1, relampago * 0.45))
 	if clima != 0:
 		var txt: String = ["", "LLUVIA", "❄ NIEVE", "VIENTO", "TORMENTA"][clima]
 		if clima in [3, 4]:

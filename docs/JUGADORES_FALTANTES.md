@@ -3,7 +3,7 @@
 Cada equipo busca su jugador en este orden:
 1. **Propio del club:** `assets/jugadores/equipos/<id>.png`.
 2. **Genérico de sus colores:** `assets/jugadores/<kit>.png` (lo comparten los equipos con los mismos colores).
-3. Si no hay ninguno, usa la cabeza del personaje elegido.
+3. Si su kit todavía no está dibujado, usa el genérico de colores más parecidos.
 
 **Formato de la hoja original:** PNG con fondo transparente, mirando a la derecha, 3 filas: correr (8 cuadros), salto (7) y patada (6). La sombra y el destello de la patada se borran solos. Ver [CONTENIDO.md](CONTENIDO.md#jugadores-dibujados-assetsjugadores).
 

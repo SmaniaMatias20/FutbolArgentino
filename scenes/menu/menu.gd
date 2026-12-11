@@ -1,65 +1,134 @@
 extends Control
-## Menú principal: modos y opciones rápidas. Teclado (↑ ↓ Enter), mouse o dedo.
+## Menú principal: modos de juego y opciones. Teclado (↑ ↓ Enter, Esc vuelve), mouse o dedo.
 
+const PRINCIPAL := ["cpu", "versus", "liga", "copa", "vitrina", "opciones", "salir"]
+const OPCIONES := ["dificultad", "tiempo", "sonido", "pantalla", "controles", "volver"]
+const ICONOS := {continuar = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", vitrina = "♛", opciones = "≡", salir = "✕",
+	dificultad = "≡", tiempo = "◷", sonido = "♪", pantalla = "□", controles = "✚", volver = "◀"}
+const ANCHO := 440.0
+const ALTO := 44.0
+const PASO := 48.0
+const CONTROLES_TXT := """MOVERSE: ← → o A D   ·   SALTAR: ↑ o W
+PATEAR: ESPACIO o J   ·   PODER: E, K o X   ·   PAUSA: ESC
+
+2 JUGADORES
+J1: A D mover · W saltar · ESPACIO/F patear · E/G poder
+J2: ← → mover · ↑ saltar · ENTER/. patear · SHIFT/- poder
+
+JOYSTICK: palanca mover · A saltar · X/B patear · Y/RB poder"""
+
+var items: Array = []
 var botones: Array[Panel] = []
 var elegido := 0
-var ITEMS := ["rapido_cpu", "rapido_vs", "cpu", "versus", "liga", "copa", "dificultad", "tiempo", "salir"]
-const ICONOS := {rapido_cpu = "»", rapido_vs = "»", continuar = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", dificultad = "≡", tiempo = "◷", salir = "✕"}
+var en_opciones := false
+var subtitulo: Label
+var cartel_controles: Control
+var ayuda: HBoxContainer
 
 func _ready():
-	Estilo.fondo(self, load("res://assets/fondos/bombonera.png"), 0.55)
-	Estilo.logo(self, Vector2(576, 118), 0.68)
-	if Partida.hay_torneo_en_curso():
-		ITEMS.push_front("continuar")
-	for i in ITEMS.size():
-		var b := Estilo.boton("", ICONOS[ITEMS[i]], Vector2(380, 36), 18)
-		b.position = Vector2(576 - 190, 218 + i * 40)
+	Estilo.fondo(self, load("res://assets/fondos/menu.png"), 0.92)
+	Estilo.logo(self, Vector2(576, 104), 0.6)
+	subtitulo = Estilo.etiqueta("", 18, Vector2(0, 178), Vector2(1152, 30), Estilo.ORO)
+	add_child(subtitulo)
+	if Partida.total_titulos() > 0:
+		add_child(Estilo.etiqueta("★ TÍTULOS: %d" % Partida.total_titulos(), 17, Vector2(892, 14), Vector2(240, 30), Estilo.ORO, HORIZONTAL_ALIGNMENT_RIGHT))
+	ayuda = Estilo.ayuda(self, [])
+	_armar()
+
+func _armar():
+	for b in botones:
+		b.queue_free()
+	botones.clear()
+	items = OPCIONES.duplicate() if en_opciones else PRINCIPAL.duplicate()
+	if not en_opciones and Partida.hay_torneo_en_curso():
+		items.push_front("continuar")
+	subtitulo.text = "OPCIONES" if en_opciones else ""
+	if en_opciones:
+		Estilo.ayuda_llenar(ayuda, [["↑ ↓", "Elegir"], ["◀ ▶", "Cambiar valor"], ["ENTER", "Aceptar"], ["ESC", "Volver al menú"]])
+	else:
+		Estilo.ayuda_llenar(ayuda, [["↑ ↓", "Elegir"], ["ENTER", "Aceptar"], ["CLIC", "También con el mouse"]])
+	var y0 := 214.0
+	for i in items.size():
+		var b := Estilo.boton("", ICONOS[items[i]], Vector2(ANCHO, ALTO), 19)
+		b.position = Vector2(576 - ANCHO / 2, y0 + i * PASO)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		b.gui_input.connect(_click.bind(i))
 		b.mouse_entered.connect(func(): elegido = i; _pintar())
 		add_child(b)
 		botones.append(b)
-	if Partida.total_titulos() > 0:
-		add_child(Estilo.etiqueta("★ Títulos ganados: %d" % Partida.total_titulos(), 18, Vector2(0, 620), Vector2(1152, 26), Estilo.ORO))
+	elegido = clampi(elegido, 0, items.size() - 1)
 	_pintar()
 
-func _textos():
-	var t := {continuar = "CONTINUAR " + ("LIGA" if Partida.torneo.get("tipo") == "liga" else "COPA"),
-		rapido_cpu = "PARTIDO RÁPIDO VS PC", rapido_vs = "PARTIDO RÁPIDO 2 JUGADORES",
-		cpu = "AMISTOSO VS PC (ELEGIR)", versus = "2 JUGADORES (ELEGIR)", liga = "TORNEO DE LIGA", copa = "COPA ARGENTINA",
-		dificultad = "DIFICULTAD: " + Partida.DIFICULTADES[Partida.opciones.dificultad][0],
-		tiempo = "TIEMPO: %d SEG" % Partida.duracion(), salir = "SALIR"}
-	for i in botones.size():
-		(botones[i].get_node("texto") as Label).text = t[ITEMS[i]]
+func _textos() -> Dictionary:
+	return {continuar = "CONTINUAR " + ("LIGA" if Partida.torneo.get("tipo") == "liga" else "COPA"),
+		cpu = "PARTIDO VS PC", versus = "2 JUGADORES", liga = "TORNEO DE LIGA", copa = "COPA ARGENTINA",
+		vitrina = "VITRINA DE TROFEOS" + (" (%d)" % Partida.vitrina.size() if not Partida.vitrina.is_empty() else ""),
+		opciones = "OPCIONES", salir = "SALIR",
+		dificultad = "DIFICULTAD: ◀ %s ▶" % Partida.DIFICULTADES[Partida.opciones.dificultad][0],
+		tiempo = "TIEMPO: ◀ %d SEG ▶" % Partida.duracion(),
+		sonido = "SONIDO: ◀ %s ▶" % ("SÍ" if Partida.opciones.get("sonido", true) else "NO"),
+		pantalla = "PANTALLA: ◀ %s ▶" % ("COMPLETA" if Partida.opciones.get("pantalla_completa", false) else "VENTANA"),
+		controles = "CONTROLES", volver = "VOLVER"}
 
 func _pintar():
-	_textos()
+	var t := _textos()
 	for i in botones.size():
-		Estilo.marcar(botones[i], i == elegido)
+		(botones[i].get_node("texto") as Label).text = t[items[i]]
+		_estilo(botones[i], i == elegido)
+
+## Barras como en el boceto del menú: azul noche con borde celeste; la elegida, dorada.
+func _estilo(b: Panel, sel: bool):
+	Estilo.marcar(b, sel)
+	b.scale = Vector2(1.04, 1.04) if sel else Vector2.ONE
+	var caja := Estilo.caja(Color("f5c518") if sel else Color("0b1a4a", 0.95), Color("fff1a8") if sel else Color("5aa8f0"), 3, 22)
+	caja.shadow_color = Color(0, 0, 0, 0.45)
+	caja.shadow_size = 6
+	caja.shadow_offset = Vector2(0, 3)
+	b.add_theme_stylebox_override("panel", caja)
 
 func _click(ev: InputEvent, i: int):
-	if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+	if cartel_controles:
+		return
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		elegido = i
-		_activar()
+		# en las opciones, tocar la mitad izquierda baja el valor y la derecha lo sube
+		_activar(-1 if ev.position.x < 210 else 1)
 
 func _unhandled_input(ev: InputEvent):
+	if cartel_controles:
+		if ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel") or (ev is InputEventMouseButton and ev.pressed):
+			cartel_controles.queue_free()
+			cartel_controles = null
+			_armar()
+			get_viewport().set_input_as_handled()
+		return
 	if ev.is_action_pressed("ui_down"):
-		elegido = (elegido + 1) % ITEMS.size(); _pintar()
+		elegido = (elegido + 1) % items.size(); _pintar()
 	elif ev.is_action_pressed("ui_up"):
-		elegido = (elegido - 1 + ITEMS.size()) % ITEMS.size(); _pintar()
+		elegido = (elegido - 1 + items.size()) % items.size(); _pintar()
+	elif ev.is_action_pressed("ui_left") and en_opciones:
+		_activar(-1)
+	elif ev.is_action_pressed("ui_right") and en_opciones:
+		_activar(1)
 	elif ev.is_action_pressed("ui_accept"):
-		_activar()
+		_activar(1)
+	elif ev.is_action_pressed("ui_cancel") and en_opciones:
+		_abrir_opciones(false)
 
-func _activar():
-	match ITEMS[elegido]:
+func _abrir_opciones(si: bool):
+	en_opciones = si
+	elegido = 0
+	_armar()
+	if not si:
+		elegido = items.find("opciones")
+		_pintar()
+
+func _activar(d: int):
+	match items[elegido]:
 		"cpu":
 			Partida.modo = Partida.Modo.CPU; _ir(Partida.SELECCION)
 		"versus":
 			Partida.modo = Partida.Modo.VERSUS; _ir(Partida.SELECCION)
-		"rapido_cpu":
-			Partida.partido_rapido(false); _ir(Partida.PARTIDO)
-		"rapido_vs":
-			Partida.partido_rapido(true); _ir(Partida.PARTIDO)
 		"liga":
 			Partida.modo = Partida.Modo.LIGA; _ir(Partida.SELECCION)
 		"copa":
@@ -67,14 +136,46 @@ func _activar():
 		"continuar":
 			Partida.modo = Partida.Modo.LIGA if Partida.torneo.tipo == "liga" else Partida.Modo.COPA
 			_ir(Partida.TORNEO)
+		"vitrina":
+			_ir(Partida.VITRINA)
+		"opciones":
+			_abrir_opciones(true)
+		"volver":
+			_abrir_opciones(false)
 		"dificultad":
-			Partida.opciones.dificultad = (Partida.opciones.dificultad + 1) % Partida.DIFICULTADES.size()
+			Partida.opciones.dificultad = wrapi(Partida.opciones.dificultad + d, 0, Partida.DIFICULTADES.size())
 			Partida.guardar(); _pintar()
 		"tiempo":
-			Partida.opciones.tiempo = (Partida.opciones.tiempo + 1) % Partida.TIEMPOS.size()
+			Partida.opciones.tiempo = wrapi(Partida.opciones.tiempo + d, 0, Partida.TIEMPOS.size())
 			Partida.guardar(); _pintar()
+		"sonido":
+			Partida.opciones.sonido = not Partida.opciones.get("sonido", true)
+			Partida.guardar(); _pintar()
+		"pantalla":
+			Partida.opciones.pantalla_completa = not Partida.opciones.get("pantalla_completa", false)
+			Partida.aplicar_pantalla()
+			Partida.guardar(); _pintar()
+		"controles":
+			_mostrar_controles()
 		"salir":
 			get_tree().quit()
+
+func _mostrar_controles():
+	Estilo.ayuda_llenar(ayuda, [["ENTER", "Cerrar"], ["ESC", "Cerrar"]])
+	cartel_controles = Control.new()
+	cartel_controles.size = Vector2(1152, 648)
+	add_child(cartel_controles)
+	var oscuro := ColorRect.new()
+	oscuro.color = Color(0, 0, 0, 0.6)
+	oscuro.size = cartel_controles.size
+	cartel_controles.add_child(oscuro)
+	var p := Estilo.panel(Vector2(146, 150), Vector2(860, 360), Estilo.ORO)
+	cartel_controles.add_child(p)
+	p.add_child(Estilo.etiqueta("CONTROLES", 26, Vector2(0, 14), Vector2(860, 40), Estilo.ORO))
+	p.add_child(Estilo.etiqueta(CONTROLES_TXT, 17, Vector2(20, 60), Vector2(820, 250)))
+	p.add_child(Estilo.etiqueta("Enter, Esc o tocá para volver", 14, Vector2(0, 318), Vector2(860, 30), Color(1, 1, 1, 0.7)))
+	move_child(ayuda.get_parent().get_child(ayuda.get_index() - 1), -1)   # la barra de ayuda queda arriba del cartel
+	move_child(ayuda, -1)
 
 func _ir(escena: String):
 	get_viewport().set_input_as_handled()   # antes de cambiar de escena (después el viewport es null)

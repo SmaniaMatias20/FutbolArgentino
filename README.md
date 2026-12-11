@@ -12,12 +12,13 @@ Juego de cabezones 1 contra 1 (estilo *Head Ball*) hecho en **Godot 4.6**, con e
 ## Modos
 | Modo | Qué es |
 |---|---|
-| Partido rápido vs PC / 2 jugadores | Equipos, personajes y cancha al azar, directo a jugar. Usa los últimos ajustes elegidos. |
-| Amistoso vs PC / 2 jugadores | Elegís personaje, equipo, rival, equipo rival, cancha y ajustes del partido. |
-| Torneo de liga | Tu equipo juega su división todos contra todos (Liga Profesional: 29 fechas). El resto de los partidos se simula. Tabla con PJ, G, E, P, DG y puntos. |
+| Partido vs PC / 2 jugadores | Elegís tu equipo y el del rival (o al azar con **R**) y en la previa: estadio (los 30 de la Liga Profesional), clima, horario, duración, dificultad (vs PC), empate, gol límite y remate de fuego. Los ajustes quedan guardados: Enter, Enter y a jugar. |
+| Torneo de liga | Elegís tu equipo, que juega su división todos contra todos (Liga Profesional: 29 fechas), cada club de local en su estadio y con su hinchada. El resto de los partidos se simula. Tabla con PJ, G, E, P, DG y puntos. |
 | Copa Argentina | Elegís los participantes (16 en esta versión, 64 con todas las divisiones activas) y se juega a eliminación directa. |
 
-El torneo en curso se guarda: aparece **Continuar** en el menú.
+En la liga y la copa, después del equipo elegís la **dificultad del torneo** (y la duración de los partidos); queda fija hasta terminarlo. El torneo en curso se guarda: aparece **Continuar** en el menú.
+
+**Vitrina de trofeos:** cada Copa Argentina y cada Liga Profesional que ganás queda en la vitrina con el escudo y el nombre del equipo que usaste, la dificultad en que lo ganaste y la fecha.
 
 ## Reglas
 - **Empates:** valen en la liga, los amistosos y los partidos rápidos. En la Copa (mata-mata) hay **tiempo extra** de 30 s y, si siguen iguales, **gol de oro**. En los amistosos se puede elegir "Empate: NO".
@@ -35,7 +36,7 @@ Detalle completo en [docs/JUGABILIDAD.md](docs/JUGABILIDAD.md).
 | Poder | E, K o X | E o G | Shift o - | Y / RB |
 | Pausa | Esc | Esc | Esc | Start |
 
-En celular aparecen botones táctiles; tocar el marcador pausa.
+En celular aparecen botones táctiles; tocar el marcador pausa. Los menús se manejan del todo con teclado (flechas, Enter, Esc), mouse o dedo; en Android el botón "atrás" hace de Esc.
 
 ## Documentación
 | Documento | Qué cuenta |
@@ -49,21 +50,23 @@ En celular aparecen botones táctiles; tocar el marcador pausa.
 ```
 autoload/partida.gd         estado global: modos, equipos, ajustes, liga, copa, guardado
 data/equipos.json           133 equipos 2026 por división (nombre, colores, kit, visible)
-scenes/menu/                menú principal
-scenes/select/              selección: personaje, equipo, rival, cancha y ajustes
+scenes/menu/                menú principal (modos y opciones: dificultad, duración, sonido, pantalla completa, controles)
+scenes/select/              selección: equipo, equipo rival y previa (estadio, clima y reglas)
 scenes/torneo/torneo.gd     tabla de la liga / cruces de la copa y próximo partido
 scenes/torneo/armar_copa.gd elegir los participantes de la Copa Argentina
+scenes/vitrina/             vitrina de trofeos (Partida.vitrina)
 scenes/partido/partido.gd   el partido: física, IA, clima, dibujo, HUD, sonido, pausa y final
 scenes/ui/                  estilo de menús, escudo genérico, grilla de equipos
 assets/jugadores/           jugadores genéricos por colores (kit); equipos/ tiene los propios de cada club
+assets/fondos/menu.png      fondo de los menús
+assets/trofeos/             copa_argentina.png y liga_profesional.png (vitrina y pantalla de campeón)
 assets/arco/, assets/pelota/ arco (red atrás y palo adelante) y pelota
 assets/cancha/              cancha en perspectiva
-assets/retratos/            caras de los personajes (de Combate Argentino)
 assets/escudos/             (opcional) escudos propios: <id>.png de 128×128
 tools/                      procesar hojas de jugadores y prueba de torneos sin pantalla
 ```
 
 ## Créditos
-- Personajes (caras), fondos y tipografía DejaVu Sans: de *Combate Argentino*.
+- Fondos de selección y tipografía DejaVu Sans: de *Combate Argentino*.
 - Jugadores, arco y pelota: dibujados a pedido para el juego.
 - Escudos: genéricos con los colores e iniciales de cada club (no son los escudos oficiales, que son marcas de cada club).

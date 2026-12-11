@@ -16,6 +16,7 @@ var cursor := 0
 var marcados := {}       # Vector2i -> true
 var bloqueados := {}     # Vector2i -> true (no se pueden desmarcar)
 var fuente: Font
+var activa := true       # false: el foco del teclado está afuera (botones), no se resalta el cursor
 
 func _ready():
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
@@ -39,6 +40,12 @@ func cambiar_division(d: int):
 	cursor = 0
 	queue_redraw()
 	cambio.emit()
+
+## ¿Moverse en dy (±1) saldría de la grilla? Para pasar el foco a los botones de arriba o abajo.
+func en_borde(dy: int) -> bool:
+	if dy < 0:
+		return cursor < COLS
+	return cursor + COLS >= equipos().size()
 
 func mover(dx: int, dy: int):
 	var n := equipos().size()
@@ -80,7 +87,7 @@ func _draw():
 	for i in eq.size():
 		var r := _celda(i)
 		var v := Vector2i(division, i)
-		var activo := i == cursor
+		var activo := i == cursor and activa
 		var marcado := marcados.has(v)
 		var fondo := Color(Estilo.AZUL, 0.92)
 		if marcado:

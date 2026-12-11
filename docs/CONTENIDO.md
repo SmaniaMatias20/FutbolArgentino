@@ -9,7 +9,7 @@ Cada división tiene `nombre`, `visible` y una lista de `equipos`. Cada equipo:
 |---|---|
 | `id` | identificador sin tildes ni espacios (escudo propio, títulos guardados) |
 | `nombre` | lo que se muestra |
-| `c1`, `c2` | colores principal y secundario: escudo genérico, camiseta de la cabeza, tribuna de "Cancha del local", HUD |
+| `c1`, `c2` | colores principal y secundario: escudo genérico, camiseta de la cabeza, hinchada y tribuna del estadio del club, HUD |
 | `kit` | qué jugador dibujado usa (`assets/jugadores/<kit>.png`) |
 
 Los colores de los clubes chicos se cargaron de memoria: conviene revisarlos.
@@ -40,7 +40,7 @@ Por defecto se dibuja un escudo genérico con los colores y las iniciales. Para 
 ## Canchas
 Tres modelos en `assets/cancha/` (`cancha.png`, `cancha2.png` teal, `cancha3.png` a rayas diagonales), en perspectiva baja y con fondo transparente alrededor. Cada estadio usa uno según su número. En `CANCHAS` (`partido.gd`) va, por cada imagen: la ruta, el borde de atrás del pasto y el centro del círculo central (en píxeles de la imagen) y el color del césped de alrededor. El centro del círculo queda bajo los pies de los jugadores; alrededor y adelante se rellena con ese césped. Se tiñe según el horario y el clima.
 
-Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el código de recorte está en el historial del repo), recortar las filas 190 a 560 si tiene el mismo tamaño que las actuales y agregar una línea en `CANCHAS`. Los estadios con fondo propio (potrero, Obelisco) siguen con cancha de tierra.
+Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el código de recorte está en el historial del repo), recortar las filas 190 a 560 si tiene el mismo tamaño que las actuales y agregar una línea en `CANCHAS`.
 
 ## Barro (cancha arruinada)
 Cada cancha tiene su versión embarrada (`cancha_barro.png`, `cancha2_barro.png`, `cancha3_barro.png`, quinto y sexto dato de `CANCHAS`: ruta y centro del círculo). Con lluvia o tormenta aparece de a poco a medida que pasa el partido (`desgaste`: con lluvia llega a 0,6; con tormenta, a 1). El barro también frena la pelota que rueda y le baja el pique.
@@ -48,7 +48,9 @@ Cada cancha tiene su versión embarrada (`cancha_barro.png`, `cancha2_barro.png`
 `assets/cancha/futuro/cancha_tierra.png`: cancha de tierra guardada para los equipos del ascenso (todavía no se usa; borde de atrás en y=52 y centro del círculo en y=176 del recorte).
 
 ## Tribunas
-`assets/cancha/tribuna.png` y `tribuna2.png` (por ahora sin público). Cada estadio usa una según su número. En `TRIBUNAS` (`partido.gd`) va, por cada imagen, la ruta y el borde de arriba y de abajo del cartel largo en píxeles de la imagen: el de abajo se pega al borde de atrás de la cancha y sobre el cartel pasa la publicidad. Se escala para cubrir todo el ancho y llegar hasta arriba de la pantalla. Para sumar otra tribuna: agregar la imagen (recortada hasta el borde de abajo del cartel) y una línea en `TRIBUNAS`. Se aclara de día y se calienta al atardecer.
+`assets/cancha/tribuna.png` y `tribuna2.png`. Cada estadio usa una según su número. La hinchada va sobre los asientos (ver abajo). En `TRIBUNAS` (`partido.gd`) va, por cada imagen, la ruta, el borde de arriba y de abajo del cartel largo y el de arriba y de abajo de los asientos (en píxeles de la imagen): el de abajo se pega al borde de atrás de la cancha y sobre el cartel pasa la publicidad. Se escala para cubrir todo el ancho y llegar hasta arriba de la pantalla. Para sumar otra tribuna: agregar la imagen (recortada hasta el borde de abajo del cartel) y una línea en `TRIBUNAS`. Las tribunas propias vienen **con el cielo transparente** (las originales, con el cielo azul, están en `assets/cancha/fuente/`; el cielo se sacó por color desde el borde de arriba y el brillo de los reflectores quedó como luz blanca semitransparente). El juego pinta el cielo detrás (`_dibujar_cielo`): de noche con estrellas, celeste con sol de día, anaranjado al atardecer, gris con lluvia o tormenta y gris claro con nieve. Se estiran a todo el ancho como las demás, así que el cielo se ve solo por arriba. **Filas de hinchas sobre los escalones:** cada tribuna propia (y la genérica) trae la lista de filas `[y de los pies, x desde, x hasta]`, cada una apoyada en el borde de arriba de un escalón de la imagen y separadas al menos 24 px (de adelante hacia atrás). Se calcularon detectando los bordes de los escalones en la imagen original dentro de cada bandeja (sin barandas ni vigas). Si se cambia una imagen hay que recalcularlas; si una tribuna no las trae, se arma una fila cada 35 px dentro de cada zona. Un club puede tener tribuna propia en `TRIBUNAS_CLUB` (por id del club): imagen, arriba y abajo del cartel, y las bandejas donde va la gente (un `Rect2` por bandeja, para no tapar barandas ni palcos). Boca la tiene (`tribuna_boca.png`: tres bandejas rectas de 3 filas cada una y la torre de palcos a la derecha, sin gente); se usa siempre que se juega en La Bombonera. River también (`tribuna_river.png`: bandeja de arriba con 3 filas, una fila bajo los palcos vidriados y bandeja de abajo con 3 filas), en El Monumental. Y Racing (`tribuna_racing.png`: dos bandejas de 3 filas bajo el techo; la imagen no traía lugar para el cartel y se le agregó abajo una franja del azul del cielo), en El Cilindro. Independiente (`tribuna_independiente.png`: dos bandejas de 4 filas entre las torres rojas de los costados, que quedan sin gente), en el Libertadores de América. Vélez (`tribuna_velez.png`: dos bandejas, 4 filas arriba y 5 abajo), en el José Amalfitani. Newell's (`tribuna_newells.png`: bandeja de arriba escalonada, con filas cada vez más anchas, y bandeja de abajo con 5 filas), en el Coloso Marcelo Bielsa. Rosario Central (`tribuna_central.png`: dos bandejas de 4 filas), en el Gigante de Arroyito.
+
+**Tribuna genérica** (`TRIBUNA_GENERICA`): la usan todos los clubes sin tribuna propia. Es la tribuna rojinegra (`fuente/tribuna_generica.png`) con dos capas aparte, `tribuna_generica_c1.png` (las butacas y paredes rojas, en gris) y `tribuna_generica_c2.png` (las butacas negras, en gris claro), que al dibujarse se pintan con el primer y el segundo color del dueño del estadio. `tribuna.png` y `tribuna2.png` quedan solo de reserva por si falta la genérica. Se aclara de día y se calienta al atardecer.
 
 ## Arco y pelota
 - `assets/arco/red.png`: el arco completo tal cual la imagen original (es el **arco izquierdo**; el derecho se espeja). Se dibuja atrás de los jugadores.
@@ -58,11 +60,8 @@ Cada cancha tiene su versión embarrada (`cancha_barro.png`, `cancha2_barro.png`
 - `assets/pelota/pelota.png`: la pelota, gira por código.
 - Si se borran, se dibujan por código como antes.
 
-## Personajes (caras)
-`Partida.JUGADORES`: `[id, nombre, apodo]`, con la cara en `assets/retratos/<id>.png` (de Combate Argentino). Se usan para los equipos que todavía no tienen jugador dibujado.
-
 ## Estadios
-`Partida.ESTADIOS`: `{id, nombre, c1, c2, fondo}`. Con `fondo = ""` se dibuja un estadio con la tribuna en los colores `c1`/`c2`; con una imagen (`res://assets/fondos/...`) se usa de fondo y la cancha es de tierra. `local` toma los colores del equipo 1.
+`Partida.ESTADIOS_CLUBES`: `[id del club, nombre]`, uno por club de la Liga Profesional (30). Con eso se arma `Partida.ESTADIOS` (`{id, nombre, club, c1, c2, fondo}`), con los colores del club y, primero, "Estadio del local", que se resuelve al estadio del equipo local. Por ahora todos usan las mismas tribunas y canchas dibujadas (se repiten según el número de estadio). Para sumar el estadio de un club nuevo: una línea en `ESTADIOS_CLUBES`.
 
 ## Carteles de publicidad
 `assets/publicidad/*.png` (la lista está en `PUBLICIDAD_IMAGENES`, `partido.gd`). Se muestran dos a la vez sobre el cartel largo de la tribuna, en orden al azar, y cada 5 s (`CARTEL_SEGUNDOS`) se funden y aparecen los siguientes. Van sobre el cartel de la tribuna, tapado con un fondo oscuro, entre los dos arcos (`CARTEL_MARGEN`), cada uno en una franja fija de 10 a 1 (`CARTEL_PROPORCION`; imagen ideal 1000×100). Si la imagen tiene una proporción parecida, llena la franja recortando parejo lo poco que sobra; si es muy distinta, entra entera con un poco de fondo oscuro. Detrás de cada arco el cartel sigue con el pedazo de otro cartel, como si continuara fuera de la pantalla. Para sumar uno: un PNG rectangular apaisado (≈14:1), sin bordes, y agregar su nombre a la lista. Si no hay imágenes, pasa la publicidad en texto.
@@ -73,3 +72,12 @@ Cada cancha tiene su versión embarrada (`cancha_barro.png`, `cancha2_barro.png`
 
 ## Frases, publicidad y sonidos
 En `partido.gd`: `FRASES_GOL` (cartel al hacer un gol), `PUBLICIDAD` (carteles que pasan) y `_armar_sonidos()` (efectos sintetizados).
+
+## Hinchada
+`assets/hinchada/`: tres tipos de hincha con ropa blanca, el morocho (`hincha.png`, 34 cuadros), el pelado (`pelado.png`, 35 cuadros) y el rasta (`rasta.png`, 35 cuadros), en partes iguales en la tribuna. Cada tira tiene su máscara `*_ropa.png`: rojo = lo que toma el color principal (camiseta, bandera, bombo, trapo), verde = el pantalón; lo que no está en la máscara (piel, pelo, ojos, zapatillas) queda como está. En el partido se tiñen con los colores del local, con variantes (camiseta de un color y pantalón del otro, toda de un color, algunos de blanco o de oscuro).
+
+Las hojas originales están en `assets/hinchada/fuente/` (Godot las ignora). Las tiras se armaron cortando cada cuadro, alineándolo por la cabeza y achicándolo al 40 %; las banderas se pisan con el vecino y se separaron a mano (el blanco de la bandera es del de la izquierda, el pelo o la piel del de la derecha).
+
+Papeles y cuadros (para cambiar, `TIPOS_HINCHA` en `partido.gd`): común, con trapo (lo revolea en los goles), con bombo y con bandera. Cada uno tiene pose normal, de festejo (gol del local: brazos arriba, trapos, bombos) y de bronca (gol del visitante: enojados o agarrándose la cabeza).
+
+Para sumar otro tipo: una tira con cuadros del mismo alto, su máscara y una entrada en `TIPOS_HINCHA` con la cantidad de cuadros, dónde queda la cabeza (fracción del ancho del cuadro) y los cuadros de cada pose.

@@ -7,6 +7,7 @@ config/name="FutbolArgentino"
 run/main_scene="res://scenes/menu/menu.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.svg"
+config/quit_on_go_back=false
 
 [autoload]
 
@@ -17,7 +18,9 @@ Partida="*res://autoload/partida.gd"
 window/size/viewport_width=1152
 window/size/viewport_height=648
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+window/size/window_width_override=1152
+window/size/window_height_override=820
+window/stretch/aspect="expand"
 window/handheld/orientation=0
 
 [gui]
@@ -33,3 +36,4 @@ common/physics_ticks_per_second=120
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.039, 0.059, 0.11, 1)

@@ -34,7 +34,13 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 - Se puede desactivar en los ajustes del amistoso.
 
 ## Localía (siempre activa)
-El local tiene la hinchada a favor. Quién es local: en la liga y la copa, el que figura primero en el fixture/cruce; en amistosos y partidos rápidos, el jugador 1. En el marcador dice "LOCAL" debajo de su escudo.
+El local tiene la hinchada a favor. Quién es local: en la liga y la copa, el que figura primero en el fixture/cruce, y se juega siempre en **su estadio**; en los partidos sueltos, el dueño del estadio elegido si es uno de los dos equipos y, si no, el jugador 1. En el marcador dice "LOCAL" debajo de su escudo.
+
+La **hinchada es toda del local** (como en el fútbol argentino, sin público visitante): llena la tribuna con sus colores, banderas, bombos y trapos. Festeja los goles de su equipo y, si el gol es del visitante, se enoja o se agarra la cabeza.
+
+**Cuánta gente va** depende del local (`Partida.asistencia()`): Boca y River llenan la cancha (100 %), los grandes y los clubes del interior con mucha gente andan entre 75 y 90 %, y los más chicos bajan hasta 35 %. En la liga suma estar arriba en la tabla (hasta +30 % el puntero) y resta estar abajo (hasta −25 % el último); pesa de a poco y cuenta del todo desde la fecha 5. En la copa cada ronda suma 10 % y la final se juega a cancha llena. Va del 20 al 100 %. Con menos gente quedan huecos en la tribuna (más en los costados) y hay menos tirantes (las tiras largas con los colores del club que cuelgan en el centro de la tribuna, abiertas en abanico: 7 con mucha gente, 5 o 3 con menos). El porcentaje aparece en el cartel de "¡A JUGAR!" y en la pantalla del torneo, junto al estadio. La convocatoria de cada club está en `CONVOCATORIA` (`autoload/partida.gd`).
+
+**Bengalas:** de a ratos (cada 10 a 28 segundos con la cancha llena, más espaciadas con menos gente) alguien prende una bengala en un costado o en el medio de la tribuna, y a veces en dos lugares a la vez; con cada gol del local se prenden dos o tres. Larga humo de uno de los dos colores del club durante 5 a 9 segundos, y el viento se lo lleva.
 | Ventaja | Detalle (`partido.gd`) |
 |---|---|
 | Barra de poder | se llena un 30 % más rápido (`LOCAL_CARGA_PODER`) |
@@ -80,6 +86,7 @@ Con lluvia o tormenta la cancha se embarra a medida que pasa el partido: el barr
 - Salta cuando la pelota viene alta y cerca, patea cuando la tiene adelante, salta para tapar remates de fuego y usa el poder cuando tiene la pelota a tiro.
 - En las dificultades bajas comete errores (se queda quieto, se ubica mal).
 - Dificultad: Fácil 0,2 · Normal 0,5 · Difícil 0,8 · Crack 1,0. En la liga sube un poco con cada fecha; en la copa, con cada ronda y si el rival es de una división más alta.
+- En la Liga y la Copa la dificultad se elige al empezar el torneo (después de elegir el equipo) y queda fija hasta terminarlo: cambiarla en Opciones solo afecta a los partidos sueltos. Cada título guarda la dificultad en que se ganó y la vitrina la muestra.
 
 ## Liga
 - Todos contra todos a una rueda (método del círculo). Con número impar de equipos, uno queda libre cada fecha.

@@ -212,3 +212,61 @@ static func copa(padre: Node, centro: Vector2, region: String, nivel: int, tam :
 	pol.call([Vector2(34, -36), Vector2(48, -30), Vector2(44, -14), Vector2(28, -10), Vector2(30, -16), Vector2(40, -18), Vector2(42, -28), Vector2(32, -30)], c)
 	pol.call([Vector2(-22, -36), Vector2(-14, -36), Vector2(-16, -12), Vector2(-22, -16)], c.lightened(0.35))   # brillo
 	return n
+
+## Barra de ayuda abajo de la pantalla: teclas en recuadro dorado y qué hace cada una.
+## pares = [["ENTER", "Aceptar"], ["ESC", "Volver"], ...]. Para cambiarla después: ayuda_llenar().
+static func ayuda(padre: Control, pares: Array) -> HBoxContainer:
+	var fondo_barra := ColorRect.new()
+	fondo_barra.color = Color(0, 0, 0, 0.6)
+	fondo_barra.position = Vector2(0, 612)
+	fondo_barra.size = Vector2(1152, 36)
+	fondo_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	padre.add_child(fondo_barra)
+	var hb := HBoxContainer.new()
+	hb.position = Vector2(0, 612)
+	hb.size = Vector2(1152, 36)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 7)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	padre.add_child(hb)
+	ayuda_llenar(hb, pares)
+	return hb
+
+static func ayuda_llenar(hb: HBoxContainer, pares: Array):
+	for c in hb.get_children():
+		hb.remove_child(c)
+		c.queue_free()
+	for i in pares.size():
+		if i > 0:
+			var sep := Control.new()
+			sep.custom_minimum_size = Vector2(14, 0)
+			hb.add_child(sep)
+		var tecla := Label.new()
+		tecla.text = pares[i][0]
+		tecla.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tecla.add_theme_font_size_override("font_size", 13)
+		tecla.add_theme_color_override("font_color", TINTA)
+		var caja_tecla := caja(ORO, Color("fff1a8"), 2, 5)
+		caja_tecla.content_margin_left = 7
+		caja_tecla.content_margin_right = 7
+		caja_tecla.content_margin_top = 1
+		caja_tecla.content_margin_bottom = 1
+		tecla.add_theme_stylebox_override("normal", caja_tecla)
+		tecla.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(tecla)
+		var texto := etiqueta(pares[i][1], 14)
+		texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(texto)
+
+## Botón "◀ VOLVER" arriba a la izquierda (para mouse y pantallas táctiles).
+static func boton_volver(padre: Control, accion: Callable, texto := "VOLVER") -> Panel:
+	var b := boton(texto, "◀", Vector2(160, 38), 16)
+	b.position = Vector2(14, 10)
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			accion.call())
+	b.mouse_entered.connect(func(): marcar(b, true))
+	b.mouse_exited.connect(func(): marcar(b, false))
+	padre.add_child(b)
+	return b

@@ -14,7 +14,8 @@ func _ready():
 	if Partida.torneo.is_empty():
 		_ir(Partida.MENU)
 		return
-	Estilo.fondo(self, load("res://assets/fondos/bombonera.png"), 0.3)
+	Partida.retomar_torneo()   # por si en el medio se jugó un partido suelto
+	Estilo.fondo(self, load("res://assets/fondos/menu.png"), 0.35)
 	lienzo = Control.new()
 	lienzo.size = Vector2(1152, 648)
 	lienzo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,6 +44,8 @@ func _ready():
 		botones.append(b)
 		acciones.append(f)
 	_marcar(0)
+	Estilo.ayuda(self, [["↑ ↓", "Elegir"], ["ENTER", "Aceptar"], ["ESC", "Volver al menú"]])
+	Estilo.boton_volver(self, func(): _ir(Partida.MENU), "MENÚ")
 
 var _abandonar_confirmado := false
 func _abandonar():
@@ -96,7 +99,8 @@ func _dibujar():
 		return
 	# título
 	lienzo.draw_style_box(Estilo.caja(Estilo.AZUL, Estilo.ORO, 4, 12), Rect2(276, 8, 600, 48))
-	_texto(Vector2(276, 42), Partida.ronda_nombre().to_upper() if tor.campeon < 0 else tor.nombre.to_upper() + " · TERMINADO", 22, Estilo.ORO, 600, HORIZONTAL_ALIGNMENT_CENTER)
+	var cab: String = Partida.ronda_nombre().to_upper() if tor.campeon < 0 else tor.nombre.to_upper() + " · TERMINADO"
+	_texto(Vector2(276, 42), cab + " · " + Partida.DIFICULTADES[Partida.dificultad_torneo()][0], 22, Estilo.ORO, 600, HORIZONTAL_ALIGNMENT_CENTER)
 	if tor.tipo == "liga":
 		_dibujar_tabla(Rect2(20, 66, 680, 572))
 	else:
@@ -139,6 +143,8 @@ func _dibujar_cruces(r: Rect2):
 	if tor.campeon >= 0:
 		_texto(r.position + Vector2(0, 220), "CAMPEÓN DE LA COPA ARGENTINA", 26, Estilo.ORO, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		Escudo.dibujar(lienzo, Rect2(r.position + Vector2(r.size.x / 2 - 70, 250), Vector2(140, 140)), _eq(tor.campeon))
+		_trofeo("res://assets/trofeos/copa_argentina.png", Rect2(r.position + Vector2(r.size.x / 2 - 260, 230), Vector2(110, 200)))
+		_trofeo("res://assets/trofeos/copa_argentina.png", Rect2(r.position + Vector2(r.size.x / 2 + 150, 230), Vector2(110, 200)))
 		_texto(r.position + Vector2(0, 430), _eq(tor.campeon).nombre.to_upper(), 30, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var dos_cols := lista.size() > 8
@@ -162,6 +168,19 @@ func _dibujar_cruces(r: Rect2):
 		_texto(Vector2(cx + e + mitad + 4, cy + fila * 0.62), "vs", tam, Estilo.CELESTE, 28, HORIZONTAL_ALIGNMENT_CENTER)
 		_texto(Vector2(cx + e + mitad + 32, cy + fila * 0.62), _eq(p[1]).nombre, tam, col, mitad, HORIZONTAL_ALIGNMENT_RIGHT)
 
+## Trofeo (assets/trofeos/) dentro del rectángulo, sin deformarlo. Las texturas quedan guardadas:
+## si se cargaran solo dentro del dibujo, se liberarían antes de mostrarse (salen blancas).
+var _texturas := {}
+func _trofeo(ruta: String, r: Rect2):
+	if not _texturas.has(ruta):
+		_texturas[ruta] = load(ruta) if ResourceLoader.exists(ruta) else null
+	var tex: Texture2D = _texturas[ruta]
+	if tex == null:
+		return
+	var esc := minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())
+	var tam := tex.get_size() * esc
+	lienzo.draw_texture_rect(tex, Rect2(r.position + (r.size - tam) / 2, tam), false)
+
 func _dibujar_panel(r: Rect2):
 	var tor: Dictionary = Partida.torneo
 	lienzo.draw_style_box(Estilo.caja(Color(Estilo.AZUL, 0.92), Estilo.ORO, 3, 10), r)
@@ -172,9 +191,15 @@ func _dibujar_panel(r: Rect2):
 		var gane: bool = tor.campeon == tor.mio
 		_texto(Vector2(x, y + 50), "¡SALISTE CAMPEÓN!" if gane else "Campeón: " + _eq(tor.campeon).nombre, 22 if gane else 17, Estilo.ORO, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		Escudo.dibujar(lienzo, Rect2(x + r.size.x / 2 - 60, y + 80, 120, 120), _eq(tor.campeon))
+		if gane:   # tu trofeo, a los costados del escudo
+			var ruta := "res://assets/trofeos/%s.png" % ("liga_profesional" if tor.tipo == "liga" else "copa_argentina")
+			_trofeo(ruta, Rect2(x + 14, y + 70, 74, 140))
+			_trofeo(ruta, Rect2(x + r.size.x - 88, y + 70, 74, 140))
+			var d := Partida.dificultad_torneo()
+			_texto(Vector2(x, y + 228), "Ganado en dificultad " + Partida.DIFICULTADES[d][0], 17, Color(Partida.COLORES_DIFICULTAD[d]), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		if tor.tipo == "liga":
 			var puesto: int = Partida.posiciones().find(tor.mio) + 1
-			_texto(Vector2(x, y + 240), "Terminaste %dº con %d puntos" % [puesto, Partida.puntos(tor.mio)], 17, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+			_texto(Vector2(x, y + 252), "Terminaste %dº con %d puntos" % [puesto, Partida.puntos(tor.mio)], 17, Color.WHITE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	elif not mp.is_empty():
 		_texto(Vector2(x, y + 30), "PRÓXIMO PARTIDO", 16, Estilo.CELESTE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		Escudo.dibujar(lienzo, Rect2(x + 40, y + 46, 100, 100), _eq(tor.mio))
@@ -182,7 +207,7 @@ func _dibujar_panel(r: Rect2):
 		_texto(Vector2(x, y + 108), "VS", 30, Estilo.ORO, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		_texto(Vector2(x + 10, y + 170), _eq(tor.mio).nombre, 14, Color.WHITE, 180, HORIZONTAL_ALIGNMENT_CENTER)
 		_texto(Vector2(x + r.size.x - 190, y + 170), _eq(mp[0]).nombre, 14, Color.WHITE, 180, HORIZONTAL_ALIGNMENT_CENTER)
-		_texto(Vector2(x, y + 196), ("De local · " if mp[1] else "De visitante · ") + Partida.nombre_estadio(), 13, Estilo.CELESTE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_texto(Vector2(x, y + 196), ("De local · " if mp[1] else "De visitante · ") + Partida.nombre_estadio() + " · Público %d%%" % int(round(Partida.asistencia() * 100)), 13, Estilo.CELESTE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	elif tor.tipo == "copa" and tor.eliminado:
 		_texto(Vector2(x, y + 60), "QUEDASTE AFUERA", 24, Color("ff7a6a"), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
@@ -191,12 +216,12 @@ func _dibujar_panel(r: Rect2):
 	var res: Array = tor.resultados
 	if res.is_empty():
 		return
-	var y0 := y + 222
+	var y0 := y + (282 if tor.campeon >= 0 else 222)   # con campeón, debajo de la dificultad y el puesto
 	_texto(Vector2(x, y0), "ÚLTIMOS RESULTADOS", 13, Estilo.CELESTE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# primero el del jugador, después algunos más
 	var orden := res.duplicate()
 	orden.sort_custom(func(a, b): return int(a[0] == tor.mio or a[1] == tor.mio) > int(b[0] == tor.mio or b[1] == tor.mio))
-	for k in mini(orden.size(), 7):
+	for k in mini(orden.size(), 4 if tor.campeon >= 0 else 7):
 		var q: Array = orden[k]
 		var mio: bool = q[0] == tor.mio or q[1] == tor.mio
 		var col := Estilo.ORO if mio else Color.WHITE
