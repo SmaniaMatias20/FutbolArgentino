@@ -42,6 +42,11 @@ Tres modelos en `assets/cancha/` (`cancha.png`, `cancha2.png` teal, `cancha3.png
 
 Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el código de recorte está en el historial del repo), recortar las filas 190 a 560 si tiene el mismo tamaño que las actuales y agregar una línea en `CANCHAS`. Los estadios con fondo propio (potrero, Obelisco) siguen con cancha de tierra.
 
+## Barro (cancha arruinada)
+Cada cancha tiene su versión embarrada (`cancha_barro.png`, `cancha2_barro.png`, `cancha3_barro.png`, quinto y sexto dato de `CANCHAS`: ruta y centro del círculo). Con lluvia o tormenta aparece de a poco a medida que pasa el partido (`desgaste`: con lluvia llega a 0,6; con tormenta, a 1). El barro también frena la pelota que rueda y le baja el pique.
+
+`assets/cancha/futuro/cancha_tierra.png`: cancha de tierra guardada para los equipos del ascenso (todavía no se usa; borde de atrás en y=52 y centro del círculo en y=176 del recorte).
+
 ## Tribunas
 `assets/cancha/tribuna.png` y `tribuna2.png` (por ahora sin público). Cada estadio usa una según su número. En `TRIBUNAS` (`partido.gd`) va, por cada imagen, la ruta y el borde de arriba y de abajo del cartel largo en píxeles de la imagen: el de abajo se pega al borde de atrás de la cancha y sobre el cartel pasa la publicidad. Se escala para cubrir todo el ancho y llegar hasta arriba de la pantalla. Para sumar otra tribuna: agregar la imagen (recortada hasta el borde de abajo del cartel) y una línea en `TRIBUNAS`. Se aclara de día y se calienta al atardecer.
 
@@ -58,6 +63,9 @@ Para sumar otra cancha: borrar el fondo (si viene negro, como las que hay, el c�
 
 ## Estadios
 `Partida.ESTADIOS`: `{id, nombre, c1, c2, fondo}`. Con `fondo = ""` se dibuja un estadio con la tribuna en los colores `c1`/`c2`; con una imagen (`res://assets/fondos/...`) se usa de fondo y la cancha es de tierra. `local` toma los colores del equipo 1.
+
+## Carteles de publicidad
+`assets/publicidad/*.png` (la lista está en `PUBLICIDAD_IMAGENES`, `partido.gd`). Se muestran dos a la vez sobre el cartel largo de la tribuna, en orden al azar, y cada 5 s (`CARTEL_SEGUNDOS`) se funden y aparecen los siguientes. Para sumar uno: un PNG apaisado (≈11:1) con bordes redondeados y agregar su nombre a la lista. Si no hay imágenes, pasa la publicidad en texto.
 
 ## Marcador y logo de la transmisión
 - `assets/hud/marcador.png`: el marcador vacío (2085×338). Se dibuja arriba al centro con 500 px de ancho (`MARCADOR_ANCHO`; las letras se escalan solas); encima van los escudos, nombres, goles y reloj. Las posiciones de cada hueco, en píxeles de la imagen, están en `MARC_ESCUDO`, `MARC_NOMBRE`, `MARC_GOLES`, `MARC_RELOJ` y `MARC_CENTRO_Y` (`partido.gd`). Las barras de poder van justo debajo. Si se borra la imagen, se usa el marcador simple dibujado por código.

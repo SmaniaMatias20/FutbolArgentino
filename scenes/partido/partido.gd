@@ -98,6 +98,11 @@ func _ready():
 			set(par[0], load(par[1]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_elegir_cancha()
+	for n in PUBLICIDAD_IMAGENES:
+		var ruta := "res://assets/publicidad/%s.png" % n
+		if ResourceLoader.exists(ruta):
+			carteles.append(load(ruta))
+	carteles.shuffle()
 	# logo de la transmisión: uno al azar entre los que haya
 	var logos := ["res://assets/hud/transmision.png", "res://assets/hud/transmision2.png"].filter(func(x): return ResourceLoader.exists(x))
 	if not logos.is_empty():
@@ -382,10 +387,10 @@ func _pelota_bordes(p: Dictionary):
 			p.fuego = false
 		if absf(p.vel.y) > 90:
 			if absf(p.vel.y) > 260: _sonar("pique", 0.4)
-			p.vel.y = -p.vel.y * [0.68, 0.55, 0.42, 0.68, 0.55][clima]
+			p.vel.y = -p.vel.y * [0.68, 0.55, 0.42, 0.68, 0.55][clima] * (1.0 - desgaste * 0.25)
 		else:
 			p.vel.y = 0.0
-		p.vel.x *= [0.9, 0.975, 0.8, 0.9, 0.975][clima]   # con lluvia patina, con nieve se frena
+		p.vel.x *= lerpf([0.9, 0.975, 0.8, 0.9, 0.975][clima], 0.82, desgaste)   # con lluvia patina, con nieve se frena; el barro la frena
 	if p.pos.y < BR:
 		p.pos.y = BR
 		p.vel.y = absf(p.vel.y) * 0.6
@@ -879,6 +884,11 @@ func _dibujar_estadio():
 			var y := CANCHA_Y_DESTINO + origen.size.y * esc + i * 18.0
 			draw_rect(Rect2(0, y, W, 9), Color(1, 1, 1, 0.03))
 		draw_texture_rect_region(tex_cancha, Rect2(0, CANCHA_Y_DESTINO, W, origen.size.y * esc), origen, tinte)
+		if tex_barro and desgaste > 0.01:
+			# la embarrada se alinea por su propio círculo central y aparece de a poco
+			var eb := W / tex_barro.get_width()
+			var y_barro := SUELO + 3 - barro_medio * eb
+			draw_texture_rect(tex_barro, Rect2(0, y_barro, W, tex_barro.get_height() * eb), false, Color(tinte, desgaste))
 		return
 	# la cancha
 	var pasto := Color("3f9a3a") if est.fondo == "" else Color("8a6a3c")
@@ -928,9 +938,12 @@ func _dibujar_tribuna():
 	if horario == 1 and clima in [0, 3]:
 		# de día: aclarar el cielo nocturno de la imagen
 		draw_rect(Rect2(0, 0, W, arriba + 110 * esc), Color(0.5, 0.78, 0.95, 0.35))
-	# publicidad que pasa sobre el cartel largo
+	# publicidad sobre el cartel largo
 	var y_cartel := arriba + TRIBUNA_CARTEL_ARRIBA * esc
 	var alto := (TRIBUNA_CARTEL_ABAJO - TRIBUNA_CARTEL_ARRIBA) * esc
+	if not carteles.is_empty():
+		_dibujar_carteles_publicidad(y_cartel, alto)
+		return
 	var col: Color = est.c1 if est.c1.get_luminance() < 0.55 else est.c2
 	if col.get_luminance() > 0.55:
 		col = Estilo.TINTA
@@ -941,6 +954,33 @@ func _dibujar_tribuna():
 		var txt: String = PUBLICIDAD[posmod(i + int(t * 40.0 / paso), PUBLICIDAD.size())]
 		draw_string_outline(fuente, Vector2(x, y_cartel + alto * 0.72), txt, HORIZONTAL_ALIGNMENT_CENTER, paso, int(alto * 0.55), 5, Color(1, 1, 1, 0.8))
 		draw_string(fuente, Vector2(x, y_cartel + alto * 0.72), txt, HORIZONTAL_ALIGNMENT_CENTER, paso, int(alto * 0.55), col)
+
+## Carteles de publicidad (imágenes en assets/publicidad): dos a la vez sobre el cartel largo;
+## cada CARTEL_SEGUNDOS se funden (baja la opacidad) y aparece el siguiente.
+const PUBLICIDAD_IMAGENES := ["coke_cola", "campair", "guaimayen", "matias_smania"]
+const CARTEL_SEGUNDOS := 5.0
+const CARTEL_FUNDIDO := 0.7
+var carteles: Array = []
+
+func _dibujar_carteles_publicidad(y: float, alto: float):
+	var n := carteles.size()
+	var ciclo := int(t / CARTEL_SEGUNDOS)
+	var resto := fmod(t, CARTEL_SEGUNDOS)
+	var fundido := clampf((resto - (CARTEL_SEGUNDOS - CARTEL_FUNDIDO)) / CARTEL_FUNDIDO, 0.0, 1.0)
+	for i in 2:
+		var hueco := Rect2(i * W / 2 + 6, y - alto * 0.1, W / 2 - 12, alto * 1.2)
+		var actual: Texture2D = carteles[(ciclo * 2 + i) % n]
+		var siguiente: Texture2D = carteles[((ciclo + 1) * 2 + i) % n]
+		_cartel_en(actual, hueco, 1.0 - fundido)
+		if fundido > 0.0:
+			_cartel_en(siguiente, hueco, fundido)
+
+func _cartel_en(tex: Texture2D, hueco: Rect2, a: float):
+	var asp := float(tex.get_width()) / tex.get_height()
+	var tam := Vector2(hueco.size.y * asp, hueco.size.y)
+	if tam.x > hueco.size.x:
+		tam = Vector2(hueco.size.x, hueco.size.x / asp)
+	draw_texture_rect(tex, Rect2(hueco.get_center() - tam / 2, tam), false, Color(1, 1, 1, a))
 
 func _elipse(c: Vector2, r: Vector2, col: Color):
 	var pts := PackedVector2Array()
@@ -953,12 +993,17 @@ func _elipse(c: Vector2, r: Vector2, col: Color):
 ## mitad de la cancha (centro del círculo central, y=171 en la imagen) quede bajo los pies
 ## (SUELO + 3). El borde de arriba del pasto está en y=14. Alrededor se rellena con césped liso.
 ## Modelos de cancha: [imagen, borde de atrás del pasto, centro del círculo central (y en la
-## imagen), color del césped de alrededor]. Cada estadio usa uno según su número.
+## imagen), color del césped de alrededor, versión embarrada (o ""), centro del círculo en la
+## embarrada]. Cada estadio usa uno según su número.
 const CANCHAS := [
-	["res://assets/cancha/cancha.png", 14.0, 171.0, Color("0b6e07")],
-	["res://assets/cancha/cancha2.png", 41.0, 188.5, Color("006e58")],
-	["res://assets/cancha/cancha3.png", 15.0, 170.5, Color("4a6a02")],
+	["res://assets/cancha/cancha.png", 14.0, 171.0, Color("0b6e07"), "res://assets/cancha/cancha_barro.png", 174.0],
+	["res://assets/cancha/cancha2.png", 41.0, 188.5, Color("006e58"), "res://assets/cancha/cancha2_barro.png", 188.5],
+	["res://assets/cancha/cancha3.png", 15.0, 170.5, Color("4a6a02"), "res://assets/cancha/cancha3_barro.png", 158.0],
 ]
+## Con lluvia o tormenta la cancha se embarra a medida que pasa el partido (0 = intacta, 1 = barro).
+var tex_barro: Texture2D
+var barro_medio := 0.0
+var desgaste := 0.0
 var CANCHA_Y_ORIGEN := 14.0
 var CANCHA_MEDIO := 171.0
 var CESPED := Color("0b6e07")
@@ -972,6 +1017,9 @@ func _elegir_cancha():
 	CANCHA_Y_ORIGEN = c[1]
 	CANCHA_MEDIO = c[2]
 	CESPED = c[3]
+	if c.size() > 4 and ResourceLoader.exists(c[4]):
+		tex_barro = load(c[4])
+		barro_medio = c[5]
 var CANCHA_Y_DESTINO := 0.0
 
 ## Arco dibujado (assets/arco), tal cual la imagen = arco izquierdo (el derecho se espeja).
@@ -1216,6 +1264,10 @@ func _armar_clima():
 		gotas.append(Vector2(randf() * W, randf() * H))
 
 func _mover_clima(dt: float):
+	if clima in [1, 4] and estado == "juego":
+		# lluvia: se embarra hasta la mitad en un partido; tormenta: hasta el barro total
+		var tope := 0.6 if clima == 1 else 1.0
+		desgaste = minf(tope, desgaste + dt / Partida.duracion() * tope * 1.1)
 	if clima in [3, 4]:
 		# ráfagas que cambian de lado de a poco
 		viento = sin(t * 0.25) * 520.0 + sin(t * 1.3) * 120.0

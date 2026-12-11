@@ -68,6 +68,8 @@ Medido con `--demo` (PC contra PC): el local hizo el 56 % de los goles (37 contr
 | Viento | empuja la pelota en el aire, con ráfagas que cambian de lado (indicador debajo del marcador) |
 | Tormenta | lluvia + viento + relámpagos |
 
+Con lluvia o tormenta la cancha se embarra a medida que pasa el partido: el barro frena la pelota que rueda y le baja el pique.
+
 - Horario: noche (luces encendidas), día (cielo celeste y sol) o atardecer.
 - En los amistosos se eligen (o "al azar"). En la liga y la copa salen al azar, casi siempre despejado.
 
