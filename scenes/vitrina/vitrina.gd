@@ -92,11 +92,18 @@ func _dibujar():
 	else:
 		lienzo.draw_string(fuente, Vector2(0, 606), _resumen_trofeos(), HORIZONTAL_ALIGNMENT_CENTER, 1152, 14, Estilo.ORO)
 
+const L_POR_PAGINA := 15   # 5 × 3; con más logros, se pasa de página
+
 func _rect_logro(i: int) -> Rect2:
-	return Rect2(L_ORIGEN + Vector2((i % L_COLS) * (L_ITEM.x + L_SEP.x), (i / L_COLS) * (L_ITEM.y + L_SEP.y)), L_ITEM)
+	var j := i % L_POR_PAGINA
+	return Rect2(L_ORIGEN + Vector2((j % L_COLS) * (L_ITEM.x + L_SEP.x), (j / L_COLS) * (L_ITEM.y + L_SEP.y)), L_ITEM)
+
+func _paginas_logros() -> int:
+	return ceili(Partida.LOGROS.size() / float(L_POR_PAGINA))
 
 func _dibujar_logros():
-	for i in Partida.LOGROS.size():
+	var pagina := cursor_logro / L_POR_PAGINA
+	for i in range(pagina * L_POR_PAGINA, mini(Partida.LOGROS.size(), (pagina + 1) * L_POR_PAGINA)):
 		var l: Array = Partida.LOGROS[i]
 		var r := _rect_logro(i)
 		var tiene: bool = Partida.logros.has(l[0])
@@ -119,10 +126,19 @@ func _dibujar_logros():
 		var nombre: String = l[1]
 		lienzo.draw_string(fuente, r.position + Vector2(6, 90), nombre, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 12, _tam_que_entra(nombre, 15, r.size.x - 14), Estilo.ORO if tiene else Color(1, 1, 1, 0.75))
 		lienzo.draw_multiline_string(fuente, r.position + Vector2(8, 108), l[2], HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16, 11, 2, Color(1, 1, 1, 0.85 if tiene else 0.55))
+		var bola := Partida.pelota_de_logro(l[0])
 		if tiene:
 			var f: PackedStringArray = String(Partida.logros[l[0]]).split("-")
-			lienzo.draw_string(fuente, r.position + Vector2(0, 142), "%s/%s/%s" % [f[2], f[1], f[0]] if f.size() == 3 else "", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Estilo.CELESTE)
-	lienzo.draw_string(fuente, Vector2(0, 606), "%d DE %d LOGROS CONSEGUIDOS" % [Partida.logros.size(), Partida.LOGROS.size()], HORIZONTAL_ALIGNMENT_CENTER, 1152, 14, Estilo.ORO)
+			var fecha := "%s/%s/%s" % [f[2], f[1], f[0]] if f.size() == 3 else ""
+			if not bola.is_empty():
+				fecha += "  ·  ⚽ " + bola[1]
+			lienzo.draw_string(fuente, r.position + Vector2(0, 142), fecha, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Estilo.CELESTE)
+		elif not bola.is_empty():
+			lienzo.draw_string(fuente, r.position + Vector2(0, 142), "Premio: pelota " + bola[1].to_lower(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 11, Color(1, 0.85, 0.4, 0.8))
+	var resumen := "%d DE %d LOGROS CONSEGUIDOS" % [Partida.logros.size(), Partida.LOGROS.size()]
+	if _paginas_logros() > 1:
+		resumen = "◀◀   PÁGINA %d DE %d   ▶▶     %s" % [pagina + 1, _paginas_logros(), resumen]
+	lienzo.draw_string(fuente, Vector2(0, 606), resumen, HORIZONTAL_ALIGNMENT_CENTER, 1152, 14, Estilo.ORO)
 
 func _dibujar_trofeo(e: Dictionary, r: Rect2, sel: bool):
 	lienzo.draw_style_box(Estilo.caja(Color(Estilo.AZUL, 0.88), Estilo.ORO if sel else Estilo.AZUL_BORDE, 4 if sel else 2, 10), r)
@@ -245,7 +261,11 @@ func _unhandled_input(ev: InputEvent):
 				_cambiar_solapa(i)
 				return
 		if solapa == 1:
-			for i in Partida.LOGROS.size():
+			if ev.position.y > 580 and ev.position.y < 612 and _paginas_logros() > 1:
+				_mover(L_POR_PAGINA * (-1 if ev.position.x < 576 else 1))
+				return
+			var pag := cursor_logro / L_POR_PAGINA
+			for i in range(pag * L_POR_PAGINA, mini(Partida.LOGROS.size(), (pag + 1) * L_POR_PAGINA)):
 				if _rect_logro(i).has_point(ev.position):
 					cursor_logro = i
 					lienzo.queue_redraw()

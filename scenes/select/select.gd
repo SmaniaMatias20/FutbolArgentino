@@ -62,16 +62,17 @@ func _armar_previa():
 	panel_previa.position = Vector2(576 - 290, 282)
 	add_child(panel_previa)
 	if _es_torneo():
-		claves = ["dificultad", "tiempo", "jugar"]
+		claves = ["pelota", "dificultad", "tiempo", "jugar"]
 		panel_previa.position.y = 300
 	else:
-		claves = ["estadio", "clima", "horario", "tiempo"]
+		claves = ["pelota", "estadio", "clima", "horario", "tiempo"]
 		if Partida.modo == Partida.Modo.CPU:
 			claves.append("dificultad")
 		claves.append_array(["empate", "goles", "poder", "jugar"])
 	for i in claves.size():
-		var b := Estilo.boton("", "", Vector2(580, 32), 16)
-		b.position = Vector2(0, i * 36)
+		var paso_fila: float = minf(36.0, 324.0 / claves.size())   # que entren todas arriba de la barra de ayuda
+		var b := Estilo.boton("", "", Vector2(580, paso_fila - 4), 16)
+		b.position = Vector2(0, i * paso_fila)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		b.gui_input.connect(func(ev):
 			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
@@ -82,10 +83,23 @@ func _armar_previa():
 		panel_previa.add_child(b)
 		filas.append(b)
 	(filas[-1].get_node("icono") as Label).text = "▶"
+	# dibujito de la pelota elegida en su fila
+	bola_icono = TextureRect.new()
+	bola_icono.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bola_icono.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bola_icono.position = Vector2(548, 2)
+	bola_icono.size = Vector2(24, 24)
+	bola_icono.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	filas[claves.find("pelota")].add_child(bola_icono)
+
+var bola_icono: TextureRect
 
 func _texto_previa(k: String) -> String:
 	var a := Partida.ajustes
 	match k:
+		"pelota":
+			var pa := Partida.pelota_actual()
+			return "PELOTA: ◀ %s ▶   (%d/%d)" % [pa[1].to_upper(), Partida.pelotas_desbloqueadas().size(), Partida.PELOTAS.size()]
 		"estadio":
 			var n := Partida.nombre_estadio().to_upper()
 			return "ESTADIO: ◀ %s ▶" % (("DEL LOCAL · " + n) if Partida.estadio == 0 else n)
@@ -103,6 +117,13 @@ func _texto_previa(k: String) -> String:
 func _cambiar(d: int):
 	var a := Partida.ajustes
 	match claves[fila]:
+		"pelota":
+			var lista := Partida.pelotas_desbloqueadas()
+			var i := 0
+			for k in lista.size():
+				if lista[k][0] == Partida.pelota_actual()[0]:
+					i = k
+			Partida.opciones.pelota = lista[wrapi(i + d, 0, lista.size())][0]
 		"estadio": Partida.estadio = wrapi(Partida.estadio + d, 0, Partida.ESTADIOS.size())
 		"clima": a.clima = wrapi(a.clima + d, 0, Partida.CLIMAS.size())
 		"horario": a.horario = wrapi(a.horario + d, 0, Partida.HORARIOS.size())
@@ -191,6 +212,8 @@ func _pintar():
 	else:
 		Estilo.ayuda_llenar(ayuda, [["↑ ↓", "Elegir"], ["◀ ▶", "Cambiar valor"], ["ENTER", "Empezar" if _es_torneo() else "¡A jugar!"], ["ESC", esc]])
 	panel_previa.visible = p == "previa"
+	if bola_icono:
+		bola_icono.texture = load(Partida.ruta_pelota(Partida.pelota_actual()[0]))
 	for i in filas.size():
 		(filas[i].get_node("texto") as Label).text = _texto_previa(claves[i])
 		Estilo.marcar(filas[i], i == fila)

@@ -99,7 +99,62 @@ const LOGROS := [
 	["doblete", "DOBLETE", "Ganá la liga y la Copa Argentina.", "2"],
 	["campeon_crack", "CAMPEÓN CRACK", "Salí campeón en dificultad CRACK.", "C"],
 	["desde_el_ascenso", "DESDE EL ASCENSO", "Ganá la Copa Argentina con un equipo del ascenso.", "↗"],
+	["gol_de_cabeza", "CABECEADOR", "Hacé un gol de cabeza.", "◉"],
+	["hat_trick", "HAT-TRICK", "Hacé 3 goles en un partido.", "3"],
+	["goleada", "GOLEADA", "Ganá un partido por 5 goles o más de diferencia.", "5+"],
+	["gol_relampago", "GOL RELÁMPAGO", "Hacé un gol a menos de 5 segundos de un saque.", "⚡"],
+	["gol_de_oro", "GOL DE ORO", "Ganá un partido con gol de oro.", "Au"],
+	["bajo_la_nieve", "BAJO LA NIEVE", "Ganá un partido con nieve.", "❄"],
+	["contra_el_viento", "CONTRA EL VIENTO", "Ganá un partido con viento.", "≈"],
+	["de_visitante", "GANAR DE VISITANTE", "Ganá un partido de liga o copa jugando de visitante.", "V"],
+	["crack_vencido", "LE GANÉ AL CRACK", "Ganale a la PC en dificultad CRACK.", "C"],
+	["diez_victorias", "DIEZ VICTORIAS", "Ganá 10 partidos contra la PC.", "10"],
 ]
+
+## Pelotas: [id, nombre, logro que la desbloquea ("" = siempre), rebote, gravedad, roce].
+## La física cambia un poco: la de básquet pica más, la de pool es pesada, la de vóley flota.
+const PELOTAS := [
+	["clasica", "Clásica", "", 1.0, 1.0, 1.0],
+	["azul", "Azul", "primer_triunfo", 1.0, 1.0, 1.0],
+	["roja", "Roja", "arco_en_cero", 1.0, 1.0, 1.0],
+	["mundial", "Mundialista", "hat_trick", 1.0, 1.0, 1.0],
+	["estrella", "Estrella", "gol_de_fuego", 1.05, 0.95, 1.0],
+	["voley", "De vóley", "gol_de_cabeza", 1.1, 0.85, 1.0],
+	["tenis", "De tenis", "gol_relampago", 1.15, 1.0, 0.9],
+	["basquet", "De básquet", "goleada", 1.2, 1.05, 1.0],
+	["beisbol", "De béisbol", "contra_el_viento", 0.85, 1.1, 1.1],
+	["pool", "La 8 de pool", "crack_vencido", 0.7, 1.25, 1.2],
+	["oro", "De oro", "campeon", 1.0, 1.0, 1.0],
+]
+
+func pelota_desbloqueada(id: String) -> bool:
+	for p in PELOTAS:
+		if p[0] == id:
+			return p[2] == "" or logros.has(p[2])
+	return false
+
+func pelotas_desbloqueadas() -> Array:
+	return PELOTAS.filter(func(p): return p[2] == "" or logros.has(p[2]))
+
+## La pelota elegida (si dejó de estar disponible, la clásica).
+func pelota_actual() -> Array:
+	var id: String = opciones.get("pelota", "clasica")
+	for p in PELOTAS:
+		if p[0] == id and pelota_desbloqueada(id):
+			return p
+	return PELOTAS[0]
+
+func ruta_pelota(id: String) -> String:
+	return "res://assets/pelota/pelota.png" if id == "clasica" else "res://assets/pelota/%s.png" % id
+
+func pelota_de_logro(id_logro: String) -> Array:
+	for p in PELOTAS:
+		if p[2] == id_logro:
+			return p
+	return []
+
+## Contadores para logros (partidos ganados, etc.).
+var contadores := {victorias = 0}
 
 ## Desbloquea un logro (si no lo tenía). Devuelve true si es nuevo.
 func desbloquear(id: String) -> bool:
@@ -108,6 +163,11 @@ func desbloquear(id: String) -> bool:
 	logros[id] = Time.get_date_string_from_system()
 	return true
 
+func dificultad_partido_es_crack() -> bool:
+	if modo in [Modo.LIGA, Modo.COPA] and not torneo.is_empty():
+		return int(torneo.get("dificultad", opciones.dificultad)) == 3
+	return int(opciones.dificultad) == 3
+
 func logro(id: String) -> Array:
 	for l in LOGROS:
 		if l[0] == id:
@@ -115,8 +175,30 @@ func logro(id: String) -> Array:
 	return []
 
 ## Al terminar un partido contra la PC (vs PC, liga o copa).
-func revisar_logros_partido(g_mio: int, g_rival: int, perdia_por: int, clima_jugado: int):
+## `extra`: cabeza (bool, hizo un gol de cabeza), relampago (bool), oro (bool, se definió con gol de oro).
+func revisar_logros_partido(g_mio: int, g_rival: int, perdia_por: int, clima_jugado: int, extra := {}):
+	if g_mio >= 3:
+		desbloquear("hat_trick")
+	if extra.get("cabeza", false):
+		desbloquear("gol_de_cabeza")
+	if extra.get("relampago", false):
+		desbloquear("gol_relampago")
 	if g_mio > g_rival:
+		contadores.victorias = int(contadores.get("victorias", 0)) + 1
+		if contadores.victorias >= 10:
+			desbloquear("diez_victorias")
+		if g_mio - g_rival >= 5:
+			desbloquear("goleada")
+		if extra.get("oro", false):
+			desbloquear("gol_de_oro")
+		if clima_jugado == 2:
+			desbloquear("bajo_la_nieve")
+		if clima_jugado == 3:
+			desbloquear("contra_el_viento")
+		if dificultad_partido_es_crack():
+			desbloquear("crack_vencido")
+		if modo in [Modo.LIGA, Modo.COPA] and not extra.get("local", true):
+			desbloquear("de_visitante")
 		desbloquear("primer_triunfo")
 		if g_rival == 0:
 			desbloquear("arco_en_cero")
@@ -735,6 +817,7 @@ func guardar():
 	c.set_value("progreso", "titulos", titulos)
 	c.set_value("progreso", "vitrina", vitrina)
 	c.set_value("progreso", "logros", logros)
+	c.set_value("progreso", "contadores", contadores)
 	c.set_value("opciones", "ajustes", ajustes)
 	c.set_value("torneo", "torneos", torneos)
 	c.set_value("torneo", "seleccion", [equipo_j, modo])
@@ -760,6 +843,9 @@ func cargar():
 	if vitrina.is_empty():
 		_vitrina_desde_titulos()   # guardados viejos: solo tenían la cuenta por club
 	logros = c.get_value("progreso", "logros", {})
+	var cn = c.get_value("progreso", "contadores", {})
+	for k in cn:
+		contadores[k] = cn[k]
 	_logros_desde_vitrina()   # los títulos ganados antes de que existieran los logros también cuentan
 	var a = c.get_value("opciones", "ajustes", {})
 	for k in a:

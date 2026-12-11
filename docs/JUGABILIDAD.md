@@ -201,3 +201,22 @@ Con `--demo` (PC contra PC, dificultad Normal), un partido de 60 s pasó de unos
 - Saque: la PC que no tiene la pelota espera cerca de su arco los primeros 2,5 s (`SAQUE_ESPERA`), y no usa el remate de fuego desde el saque ni lejos del arco rival.
 - Barra de controles abajo durante el partido (en 2 jugadores, las de cada uno).
 - Medición (4 partidos de 60 s por configuración): promedio de 3 a 6,5 goles por partido según dificultad y clima, ningún partido trabado, sin pelotas ni jugadores fuera de lugar. Antes de la revisión: 7 a 11.
+
+## Logros y pelotas
+Hay 25 logros (`Partida.LOGROS`); se ven en la vitrina, solapa LOGROS, de a 15 por página. Diez de ellos desbloquean una pelota (`Partida.PELOTAS`). La pelota se elige en la previa de cualquier partido (primera fila, solo las desbloqueadas) y queda guardada en `opciones.pelota`.
+
+| Pelota | Se desbloquea con | Física |
+|---|---|---|
+| Clásica | siempre | normal |
+| Azul | PRIMER TRIUNFO | normal |
+| Roja | ARCO EN CERO | normal |
+| Mundialista | HAT-TRICK (3 goles en un partido) | normal |
+| Estrella | GOL DE FUEGO | pica un poco más y flota |
+| De vóley | CABECEADOR (gol de cabeza) | flota |
+| De tenis | GOL RELÁMPAGO (gol a menos de 5 s de un saque) | pica más y rueda más |
+| De básquet | GOLEADA (ganar por 5 o más) | pica mucho |
+| De béisbol | CONTRA EL VIENTO (ganar con viento) | pica poco, más pesada |
+| La 8 de pool | LE GANÉ AL CRACK | pesada, casi no pica |
+| De oro | CAMPEÓN | normal |
+
+Los otros logros nuevos: GOL DE ORO, BAJO LA NIEVE, GANAR DE VISITANTE (en liga o copa) y DIEZ VICTORIAS (contador en `Partida.contadores`). Al terminar un partido, si un logro desbloquea una pelota, el cartel lo avisa. Prueba: `tools/prueba_logros.gd`.

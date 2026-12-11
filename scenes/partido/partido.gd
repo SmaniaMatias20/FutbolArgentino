@@ -121,6 +121,11 @@ func _ready():
 		if ResourceLoader.exists(par[1]):
 			set(par[0], load(par[1]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# pelota elegida (desbloqueable con logros): textura y un poco de física propia
+	pelota_def = Partida.pelota_actual()
+	var ruta_p := Partida.ruta_pelota(pelota_def[0])
+	if ResourceLoader.exists(ruta_p):
+		tex_pelota = load(ruta_p)
 	_elegir_cancha()
 	for n in PUBLICIDAD_IMAGENES:
 		var ruta := "res://assets/publicidad/%s.png" % n
@@ -682,7 +687,7 @@ func _mover_pelota(dt: float):
 	var h := dt / pasos
 	for i in pasos:
 		if not p.fuego:
-			p.vel.y += GRAV_PELOTA * h
+			p.vel.y += GRAV_PELOTA * pelota_def[4] * h
 			p.vel.x *= 1.0 - ROCE_AIRE * h   # el aire la frena un poco
 			if p.pos.y < SUELO - BR - 4:
 				p.vel.x += viento * h
@@ -709,11 +714,11 @@ func _pelota_bordes(p: Dictionary, h: float):
 			p.fuego = false
 		if absf(p.vel.y) > PIQUE_MINIMO:
 			if absf(p.vel.y) > 260: _sonar("pique", 0.4)
-			p.vel.y = -p.vel.y * PIQUE_REBOTE[clima] * (1.0 - desgaste * 0.25)
+			p.vel.y = -p.vel.y * minf(0.95, PIQUE_REBOTE[clima] * pelota_def[3]) * (1.0 - desgaste * 0.25)
 			p.vel.x *= lerpf(PIQUE_ROCE[clima], 0.85, desgaste)   # el barro la frena
 		else:
 			p.vel.y = 0.0
-			p.vel.x *= maxf(0.0, 1.0 - lerpf(RUEDA_ROCE[clima], 2.5, desgaste) * h)
+			p.vel.x *= maxf(0.0, 1.0 - lerpf(RUEDA_ROCE[clima] * pelota_def[5], 2.5, desgaste) * h)
 	if p.pos.y < BR - extra:   # el techo es el borde de arriba de la ventana (más alta que 648, ver extra)
 		p.pos.y = BR - extra
 		p.vel.y = absf(p.vel.y) * 0.6
@@ -775,6 +780,7 @@ func _pelota_jugador(p: Dictionary, k: int):
 		_rebote(p, j.pos, BR + R, j.vel, 0.62, k)
 		_despejar(p, j)
 		# cabezazo: si salta y la toca, sale con más fuerza hacia el arco contrario
+		p.cabeza = k if dh.y < 0 else -1   # último toque con la cabeza (para el logro)
 		if not j.en_piso and j.vel.y < 0 and dh.y < 0:
 			p.vel += Vector2(j.lado * 160, -120)
 			_remate(k)
@@ -820,6 +826,7 @@ func _patear(p: Dictionary, j: Dictionary, k: int):
 	var altura := clampf((j.pos.y + R - p.pos.y) / 90.0, -0.3, 1.0)   # pelota alta = sale más plana
 	var dir := Vector2(j.lado, -0.62 + altura * 0.35).normalized()
 	p.vel = dir * FUERZA_PATADA * j.fisico + Vector2(j.vel.x * 0.4, 0)
+	p.cabeza = -1
 	p.fuego = false
 	p.ultimo = k
 	_tocar(k)
@@ -855,6 +862,11 @@ func _revisar_gol(p: Dictionary):
 	var j: Dictionary = jugadores[anota]
 	j.goles += 1
 	p.anoto = anota
+	if anota == 0 and not j.cpu:
+		if p.get("cabeza", -1) == 0:
+			gol_cabeza = true
+		if desde_saque < 5.0:
+			gol_relampago = true
 	if remate_de != anota and p.get("ultimo", -1) == anota:   # gol de rebote: igual fue un remate
 		remates[anota] += 1
 		remate_de = anota
@@ -1097,7 +1109,7 @@ func _terminar():
 		premio = "♛ %s: nueva plaqueta en la vitrina" % Partida.clasico().capitalize()
 	var nuevos := []
 	if Partida.modo != Partida.Modo.VERSUS and not jugadores[0].cpu:
-		Partida.revisar_logros_partido(g0, g1, perdia_por, clima)
+		Partida.revisar_logros_partido(g0, g1, perdia_por, clima, {cabeza = gol_cabeza, relampago = gol_relampago, oro = gol_de_oro, local = jugadores[0].local})
 		nuevos = Partida.logros.keys().filter(func(id): return not id in logros_antes)
 	panel_fin = Control.new()
 	panel_fin.size = Vector2(W, H)
@@ -1124,7 +1136,9 @@ func _terminar():
 		panel_fin.add_child(caja)
 	for i in mini(nuevos.size(), 5):   # logros desbloqueados en este partido, debajo de los botones
 		var l: Array = Partida.logro(nuevos[i])
-		panel_fin.add_child(Estilo.etiqueta("● LOGRO: %s  ·  %s" % [l[1], l[2]], 17, Vector2(0, 414 + i * 28), Vector2(W, 26), Estilo.ORO))
+		var bola := Partida.pelota_de_logro(nuevos[i])
+		var txt := "● LOGRO: %s  ·  %s" % [l[1], l[2]] if bola.is_empty() else "● LOGRO: %s  ·  ¡Desbloqueaste la pelota %s!" % [l[1], bola[1]]
+		panel_fin.add_child(Estilo.etiqueta(txt, 17, Vector2(0, 414 + i * 28), Vector2(W, 26), Estilo.ORO))
 	botones_fin = []
 	var ancho := 300.0 if textos.any(func(x): return x.length() > 10) else 220.0
 	var x0 := W / 2 - (textos.size() * (ancho + 20) - 20) / 2
@@ -1907,6 +1921,9 @@ var es_clasico := false
 ## desventaja del jugador 1 (para la remontada).
 var logros_antes: Array = []
 var perdia_por := 0
+var pelota_def: Array = ["clasica", "Clásica", "", 1.0, 1.0, 1.0]   # ver Partida.PELOTAS
+var gol_cabeza := false      # para los logros: el jugador 1 hizo un gol de cabeza
+var gol_relampago := false   # y uno en los primeros 5 s después de un saque
 var tex_humo: Texture2D
 
 func _tirar_bengalas(n: int):
