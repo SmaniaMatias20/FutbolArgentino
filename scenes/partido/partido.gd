@@ -9,16 +9,18 @@ const SUELO := 510.0            # donde pisan los botines y pica la pelota (lín
 const ARCO_ANCHO := 85.0        # la línea de gol (centro de la boca del arco dibujado) está a esta distancia del borde
 const TRAVESANO := SUELO - 168.0   # altura (y) del travesaño (coincide con el del dibujo del arco)
 const GRAVEDAD := 1900.0        # para los jugadores
-const GRAV_PELOTA := 1050.0     # la pelota flota un poco más
+const GRAV_PELOTA := 1150.0     # la pelota flota un poco más
 const R := 40.0                 # radio de la cabeza
 const BR := 17.0                # radio de la pelota
 const BOTIN_R := 15.0
+const CUERPO_R := 24.0
 const VEL_CAMINAR := 340.0
 const VEL_SALTO := 760.0
-const FUERZA_PATADA := 980.0
+const FUERZA_PATADA := 690.0
 const DURACION_PATADA := 0.22
 const CARGA_PODER := 0.07       # por segundo
-const CARGA_TOQUE := 0.06       # por cada toque de pelota
+const CARGA_TOQUE := 0.06
+const ROCE_AIRE := 0.6          # por segundo, solo horizontal       # por cada toque de pelota
 
 const FRASES_GOL := ["¡GOOOOOL!", "¡GOLAZO!", "¡ADENTRO, PAPÁ!", "¡LA PUSO EN EL ÁNGULO!", "¡TOMÁ MATE!", "¡DE MARADONA!", "¡PARA EL FONDO DE LA RED!"]
 const PUBLICIDAD := ["FÚTBOL ARGENTINO", "DULCE DE LECHE", "YERBA MATE", "ALFAJORES", "CHORIPÁN", "FERNET", "¡VAMOS!"]
@@ -30,6 +32,8 @@ var estado_t := 0.0
 var tiempo := 60.0
 var gol_de_oro := false
 var tiempo_extra := false
+var sin_patear := 0.0
+const SAQUE_SIN_PATEAR := 0.9
 
 # clima: 0 despejado, 1 lluvia, 2 nieve, 3 viento, 4 tormenta · horario: 0 noche, 1 día, 2 atardecer
 var clima := 0
@@ -171,14 +175,20 @@ func _cuadro(j: Dictionary) -> int:
 		return 1 + int(j.paso / 26.0) % 6
 	return 0
 
-func _saque():
+## Saque: la pelota cae en la mitad del que recibió el último gol (al arrancar, en el medio)
+## y durante SAQUE_SIN_PATEAR segundos nadie puede patear (sí moverse y cabecear).
+func _saque(concede := -1):
 	jugadores[0].pos = Vector2(300, _alto_piso())
 	jugadores[1].pos = Vector2(W - 300, _alto_piso())
+	sin_patear = SAQUE_SIN_PATEAR
 	for j in jugadores:
 		j.vel = Vector2.ZERO
 		j.patada_t = -1.0
 		j.mareado = 0.0
-	pelota = {pos = Vector2(W / 2, 170), vel = Vector2(randf_range(-40, 40), 0), giro = 0.0, fuego = false, ultimo = -1}
+	var x := W / 2
+	if concede >= 0:
+		x = jugadores[concede].pos.x + jugadores[concede].lado * 70   # delante del que saca
+	pelota = {pos = Vector2(x, 200), vel = Vector2(randf_range(-30, 30), 0), giro = 0.0, fuego = false, ultimo = -1}
 	rastro.clear()
 
 func _alto_piso() -> float:
@@ -202,6 +212,7 @@ func _physics_process(dt: float):
 			if estado_t > 1.6:
 				estado = "juego"
 		"juego":
+			sin_patear = maxf(0.0, sin_patear - dt)
 			if not gol_de_oro:
 				tiempo -= dt
 				if tiempo <= 0.0:
@@ -233,7 +244,7 @@ func _physics_process(dt: float):
 				if gol_de_oro or (limite > 0 and maxi(jugadores[0].goles, jugadores[1].goles) >= limite):
 					_terminar()
 				else:
-					_saque()
+					_saque(1 - pelota.get("anoto", 0))
 					estado = "previa"
 					estado_t = 0.6
 	queue_redraw()
@@ -256,7 +267,7 @@ func _mover_jugadores(dt: float, control: bool):
 		if ctl.salto and not ant.get("salto", false) and j.en_piso:
 			j.vel.y = -VEL_SALTO
 			j.en_piso = false
-		if ctl.patada and not ant.get("patada", false) and j.patada_t < 0.0:
+		if ctl.patada and not ant.get("patada", false) and j.patada_t < 0.0 and sin_patear <= 0.0:
 			j.patada_t = 0.0
 			j.pego = false
 		if ctl.poder and not ant.get("poder", false) and j.poder >= 1.0 and not j.poder_listo:
@@ -329,6 +340,7 @@ func _mover_pelota(dt: float):
 	for i in pasos:
 		if not p.fuego:
 			p.vel.y += GRAV_PELOTA * h
+			p.vel.x *= 1.0 - ROCE_AIRE * h   # el aire la frena un poco
 			if p.pos.y < SUELO - BR - 4:
 				p.vel.x += viento * h
 		p.pos += p.vel * h
@@ -396,6 +408,10 @@ func _pelota_jugador(p: Dictionary, k: int):
 			return
 		if db.length() < BR + BOTIN_R:
 			_rebote(p, b, BR + BOTIN_R, j.vel, 0.45, k)
+	# cuerpo (entre la cabeza y los botines): frena las pelotas que vienen rodando
+	var cuerpo: Vector2 = j.pos + Vector2(j.lado * 4, R + 10)
+	if not p.fuego and (p.pos - cuerpo).length() < BR + CUERPO_R:
+		_rebote(p, cuerpo, BR + CUERPO_R, j.vel, 0.4, k)
 	var dh: Vector2 = p.pos - j.pos
 	if dh.length() < BR + R:
 		if p.fuego and p.ultimo != k:   # la pelota de fuego atropella y sigue
@@ -406,7 +422,7 @@ func _pelota_jugador(p: Dictionary, k: int):
 			sacudida = 0.5
 			p.pos = j.pos + dh.normalized() * (BR + R + 1)
 			return
-		_rebote(p, j.pos, BR + R, j.vel, 0.72, k)
+		_rebote(p, j.pos, BR + R, j.vel, 0.62, k)
 		# cabezazo: si salta y la toca, sale con más fuerza hacia el arco contrario
 		if not j.en_piso and j.vel.y < 0 and dh.y < 0:
 			p.vel += Vector2(j.lado * 160, -120)
@@ -431,7 +447,7 @@ func _patear(p: Dictionary, j: Dictionary, k: int):
 		j.poder_listo = false
 		j.poder = 0.0
 		var arco := Vector2(W - ARCO_ANCHO * 0.4 if j.lado == 1 else ARCO_ANCHO * 0.4, (TRAVESANO + SUELO) / 2 + randf_range(-30, 30))
-		p.vel = (arco - p.pos).normalized() * 1350.0
+		p.vel = (arco - p.pos).normalized() * 1150.0
 		p.fuego = true
 		p.ultimo = k
 		sacudida = 0.6
@@ -463,6 +479,7 @@ func _revisar_gol(p: Dictionary):
 		return
 	var j: Dictionary = jugadores[anota]
 	j.goles += 1
+	p.anoto = anota
 	var frase: String = "¡GOLAZO!" if p.fuego else FRASES_GOL[randi() % FRASES_GOL.size()]
 	_mostrar_cartel(frase, "Gol de " + (j.equipo.nombre if j.sprite else "%s (%s)" % [j.nombre, j.equipo.nombre]), 2.2)
 	estado = "gol"
@@ -553,11 +570,24 @@ func _ia(j: Dictionary, otro: Dictionary, dt: float) -> Dictionary:
 		# si el rival tiene la pelota cerca del arco propio, volver a cubrir
 		if absf(p.pos.x - propio_arco) < 330 and p.vel.x * s < 0:
 			ia.objetivo = lerpf(ia.objetivo, propio_arco + s * 150, 0.4)
+		# modo arquero: si el rival llega antes a la pelota en mi mitad, o la pelota viene
+		# rápido hacia mi arco, vuelvo a cubrir el arco (más seguido cuanto más difícil)
+		var mi_dist: float = absf(j.pos.x - p.pos.x)
+		var su_dist: float = absf(otro.pos.x - p.pos.x)
+		var en_mi_mitad: bool = absf(p.pos.x - propio_arco) < W * 0.55
+		var viene: bool = p.vel.x * s < -250 and absf(p.pos.x - propio_arco) < W * 0.6
+		if ((su_dist + 30 < mi_dist and en_mi_mitad) or viene) and randf() < 0.6 + dif * 0.4:
+			var guardia := propio_arco + s * (ARCO_ANCHO + 95)
+			ia.objetivo = lerpf(guardia, futuro.x - s * 50, 0.25)
 		ia.objetivo += randf_range(-1, 1) * (1.0 - dif) * 70
 		var dx: float = p.pos.x - j.pos.x
 		ia.saltar = absf(dx) < 130 and p.pos.y < j.pos.y - 55 and p.pos.y > j.pos.y - 260 and p.vel.y > -250 and randf() < 0.35 + dif * 0.6
 		# defender un remate de fuego saltando
 		if p.fuego and p.ultimo != jugadores.find(j) and randf() < dif * 0.7:
+			ia.saltar = true
+		# arquero: si la pelota viene alta hacia mi arco y estoy cerca, salto a cabecearla
+		var cerca_arco: bool = absf(j.pos.x - propio_arco) < 260
+		if cerca_arco and p.vel.x * s < -150 and p.pos.y < j.pos.y - 30 and absf(dx) < 220 and randf() < 0.3 + dif * 0.6:
 			ia.saltar = true
 		var adelante := dx * s
 		ia.patear = adelante > -5 and adelante < 95 and absf(p.pos.y - (j.pos.y + R)) < 75 and randf() < 0.45 + dif * 0.5

@@ -13,7 +13,8 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 | Radio de la cabeza (colisión) | 40 |
 | Velocidad al caminar | 340 px/s |
 | Salto | 760 px/s hacia arriba, gravedad 1900 |
-| Patada | dura 0,22 s; fuerza 980 |
+| Patada | dura 0,22 s; fuerza 690 |
+| Cuerpo (colisión) | círculo de radio 24 entre la cabeza y los botines: frena las pelotas que vienen rodando |
 | Botín (colisión) | radio 15, gira hacia adelante y arriba al patear |
 
 - Si la pelota está alta, la patada sale más plana; si está baja, sale más elevada.
@@ -22,15 +23,19 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 - Bajo el travesaño la cabeza choca; por arriba no se puede meter dentro del arco.
 
 ## Pelota
-- Radio 17, gravedad 1050 (flota un poco más que los jugadores), velocidad máxima 1500.
+- Radio 17, gravedad 1150, velocidad máxima 1500. El aire la frena (`ROCE_AIRE`, 0,6 por segundo en horizontal).
 - Pica con un rebote de 0,68 y frena 10 % por pique (cambia con el clima).
 - Física en subpasos para que a mucha velocidad no atraviese nada.
 
 ## Remate de fuego (poder)
 - La barra se llena 7 % por segundo y 6 % por cada toque.
-- Llena: tecla de poder → el botín brilla y la próxima patada que conecta es un remate recto al arco a 1350 px/s, sin gravedad, hasta que pica, rebota o entra.
+- Llena: tecla de poder → el botín brilla y la próxima patada que conecta es un remate recto al arco a 1150 px/s, sin gravedad, hasta que pica, rebota o entra.
 - El rival que la toca queda **mareado** 1,3 s (sin control, con estrellitas).
 - Se puede desactivar en los ajustes del amistoso.
+
+## Saque
+- Al arrancar, la pelota cae en el medio. Después de un gol, cae delante del que lo recibió, en su mitad.
+- Durante 0,9 s (`SAQUE_SIN_PATEAR`) nadie puede patear: solo moverse y cabecear. Evita los goles directos desde el saque.
 
 ## Tiempo y empates
 | Competencia | Empate | Si terminan iguales |
@@ -57,6 +62,7 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 ## IA
 - Piensa cada 0,06–0,32 s según la dificultad (más difícil = más seguido y con más anticipación).
 - Se ubica detrás de la pelota respecto del arco que ataca; si la pelota quedó entre él y su arco, vuelve; si el rival ataca cerca de su arco, cubre.
+- **Modo arquero:** si el rival llega antes a la pelota en su mitad, o la pelota viene rápido hacia su arco, vuelve a pararse delante de su arco (más seguido cuanto más difícil). Si la pelota viene alta hacia el arco y está cerca, salta a cabecearla.
 - Salta cuando la pelota viene alta y cerca, patea cuando la tiene adelante, salta para tapar remates de fuego y usa el poder cuando tiene la pelota a tiro.
 - En las dificultades bajas comete errores (se queda quieto, se ubica mal).
 - Dificultad: Fácil 0,2 · Normal 0,5 · Difícil 0,8 · Crack 1,0. En la liga sube un poco con cada fecha; en la copa, con cada ronda y si el rival es de una división más alta.
@@ -74,3 +80,6 @@ Todos los números están en `scenes/partido/partido.gd` (constantes al principi
 
 ## Guardado
 `user://futbol_argentino.cfg`: opciones, ajustes del partido, títulos ganados por equipo y el torneo en curso.
+
+## Equilibrio (medición)
+Con `--demo` (PC contra PC, dificultad Normal), un partido de 60 s pasó de unos 13 goles a un promedio de 7 (entre 2 y 11), con menos goles desde el saque. Contra una persona deberían ser menos, porque la PC ataca bien pero ahora también defiende. Para medir: imprimir los goles en `_revisar_gol` y correr varios partidos con `--fixed-fps 120 --quit-after 11000 -- --demo`.
