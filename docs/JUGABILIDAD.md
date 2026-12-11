@@ -173,13 +173,15 @@ Con lluvia o tormenta la cancha se embarra a medida que pasa el partido: el barr
 - En liga y copa, la pantalla final ofrece **SIGUIENTE PARTIDO** (arranca directo el de la fecha o ronda que sigue, y muestra contra quién y si es de local o de visitante), **VER TABLA** (o **VER CRUCES** en la copa) y **MENÚ PRINCIPAL**.
 - Si no hay próximo partido (quedás libre la fecha que sigue, te eliminaron o el torneo terminó), solo aparecen VER TABLA o VER CRUCES y MENÚ PRINCIPAL. Desde la tabla se simula la fecha libre o se ve cómo sigue la copa.
 
+- **Abandonar:** en liga y copa, la pausa no ofrece "Salir al menú" sino **ABANDONAR (0-3)**. Pide confirmar con un segundo toque ("¿SEGURO? PERDÉS 0-3"); el partido cuenta como derrota 0-3 aunque fueras ganando (en la copa, quedás eliminado) y se vuelve a la tabla o a los cruces (`_abandonar`, `GOLES_ABANDONO` en `partido.gd`). El torneo se guarda al cerrar cada fecha.
+
 ## Copa Argentina
 - Participantes elegidos por el jugador (su equipo siempre está). Cantidad: 64, o la potencia de 2 más grande que entra en los equipos visibles (16 en la versión 1 con solo la Liga Profesional).
 - Cruces al azar; eliminación directa hasta la final. Los empates simulados se definen por sorteo (alargue simulado).
 - Si el jugador queda eliminado puede ver cómo sigue (simula hasta el campeón).
 
 ## Guardado
-`user://futbol_argentino.cfg`: opciones, ajustes del partido, títulos ganados por equipo y el torneo en curso.
+`user://futbol_argentino.cfg`: opciones, ajustes del partido, títulos ganados por equipo y los torneos en curso: **una liga y una copa a la vez**, cada una con su equipo (`Partida.torneos`). El menú muestra CONTINUAR LIGA y/o CONTINUAR COPA; empezar o abandonar una no toca la otra. Los guardados viejos (un solo torneo) se pasan solos al lugar que corresponde.
 
 ## Equilibrio (medición)
 Con `--demo` (PC contra PC, dificultad Normal), un partido de 60 s pasó de unos 13 goles a un promedio de 7 (entre 2 y 11), con menos goles desde el saque. Contra una persona deberían ser menos, porque la PC ataca bien pero ahora también defiende. Para medir: imprimir los goles en `_revisar_gol` y correr varios partidos con `--fixed-fps 120 --quit-after 11000 -- --demo`.

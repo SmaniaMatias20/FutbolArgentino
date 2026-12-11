@@ -8,6 +8,9 @@ const H := 648.0
 ## Si la ventana es más alta que 16:9 (stretch "expand"), lo que sobra de alto se agrega arriba:
 ## la cancha queda abajo y arriba se ve más tribuna y cielo. El marcador sigue arriba de todo.
 var extra := 0.0
+## Ancho que sobra a cada costado en pantallas más anchas que 16:9 (celulares): la cancha queda
+## centrada y a los costados se ve más tribuna, cielo y pasto. En PC (16:9 o más alta) es 0.
+var margen_x := 0.0
 const SUELO := 510.0            # donde pisan los botines y pica la pelota (línea media de la cancha)
 const ARCO_ANCHO := 85.0        # la línea de gol (centro de la boca del arco dibujado) está a esta distancia del borde
 const TRAVESANO := SUELO - 168.0   # altura (y) del travesaño (coincide con el del dibujo del arco)
@@ -93,7 +96,12 @@ var panel_pausa: Control
 # táctil
 var tactil := false
 var toques := {}                # índice de dedo -> nombre de botón
-const BOTONES_TACTILES := {izq = Vector2(80, 590), der = Vector2(200, 590), patada = Vector2(950, 590), salto = Vector2(1072, 590), poder = Vector2(1072, 470)}
+const BOTONES_TACTILES := {izq = Vector2(80, 590), der = Vector2(200, 590), patada = Vector2(950, 590), salto = Vector2(1072, 590), poder = Vector2(1072, 470), pausa = Vector2(46, 46)}
+## Botón de pausa táctil: arriba a la izquierda (también se pausa tocando el marcador).
+const PAUSA_TACTIL_RADIO := 30.0
+## Cuánto entra la zona segura del teléfono (cámara, bordes curvos) a cada costado, en píxeles del juego.
+var seguro_izq := 0.0
+var seguro_der := 0.0
 
 # sonido
 var sonidos := {}
@@ -103,6 +111,9 @@ var reproductor: Array = []
 
 func _ready():
 	extra = maxf(0.0, get_viewport_rect().size.y - H)
+	margen_x = maxf(0.0, (get_viewport_rect().size.x - W) / 2)
+	_calcular_zona_segura()
+	get_viewport().size_changed.connect(_al_cambiar_tamano)
 	randomize()
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
 	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cartel", "res://assets/cancha/cartel.png"], ["tex_marcador", "res://assets/hud/marcador.png"]]:
@@ -154,7 +165,7 @@ func _ready():
 	_armar_sonidos()
 	logros_antes = Partida.logros.keys()
 	ui = CanvasLayer.new()
-	ui.offset = Vector2(0, extra / 2)   # los carteles de pausa y fin, centrados
+	ui.offset = Vector2(margen_x, extra / 2)   # los carteles de pausa y fin, centrados
 	add_child(ui)
 	_saque()
 	var sub: String = Partida.nombre_estadio()
@@ -371,7 +382,7 @@ func _empezar_recibimiento():
 	var cols: Array = [hc[0], hc[1], Color.WHITE, hc[0], hc[1]]
 	var n := int((PAPELITOS_CLASICO if es_clasico else PAPELITOS) * clampf(asis, 0.35, 1.0))
 	for i in n:
-		papelitos.append({pos = Vector2(randf_range(-40, W + 40), randf_range(-extra - 700, -extra - 10)),
+		papelitos.append({pos = Vector2(randf_range(-40 - margen_x, W + 40 + margen_x), randf_range(-extra - 700, -extra - 10)),
 			vel = Vector2(randf_range(-30, 30), randf_range(70, 130)), color = cols[randi() % cols.size()],
 			giro = randf() * TAU, vgiro = randf_range(-7, 7), tam = randf_range(7, 12), fase = randf() * TAU})
 	_armar_trapos(hc, asis)
@@ -480,7 +491,7 @@ func _dibujar_recibimiento():
 	_texto_hud(caja.position + Vector2(8, caja.size.y + 20), hinchada, -1, 15, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_LEFT)
 	if estado_t > REPE_SALTEAR:
 		var a := 0.8 * clampf((estado_t - REPE_SALTEAR) * 3, 0, 1)
-		draw_rect(Rect2(0, alto - 26, W, 26), Color(0, 0, 0, 0.6 * a))
+		draw_rect(Rect2(-margen_x, alto - 26, W + 2 * margen_x, 26), Color(0, 0, 0, 0.6 * a))
 		draw_string(fuente, Vector2(0, alto - 8), "Tocá cualquier botón para empezar", HORIZONTAL_ALIGNMENT_CENTER, W, 15, Color(1, 1, 1, a))
 
 # ---------------------------------------------------------------- repetición del gol
@@ -873,18 +884,23 @@ func _leer_controles(k: int) -> Dictionary:
 func _input(ev: InputEvent):
 	if ev is InputEventScreenTouch or ev is InputEventScreenDrag:
 		ev = ev.duplicate()
-		ev.position.y -= extra   # los botones táctiles están corridos hacia abajo
+		ev.position -= Vector2(margen_x, extra)   # la cancha está centrada y los botones, corridos hacia abajo
 	if ev is InputEventScreenTouch:
 		tactil = true
 		if ev.pressed:
 			for nombre in BOTONES_TACTILES:
-				if ev.position.distance_to(BOTONES_TACTILES[nombre]) < 62:
+				if nombre == "pausa":
+					if estado in ["juego", "previa", "gol"] and ev.position.distance_to(_boton_tactil(nombre)) < PAUSA_TACTIL_RADIO + 14:
+						_pausar(true)
+						get_viewport().set_input_as_handled()
+						return
+				elif ev.position.distance_to(_boton_tactil(nombre)) < 62:
 					toques[ev.index] = nombre
 		else:
 			toques.erase(ev.index)
 	elif ev is InputEventScreenDrag and toques.has(ev.index):
 		for nombre in ["izq", "der"]:
-			if ev.position.distance_to(BOTONES_TACTILES[nombre]) < 62:
+			if ev.position.distance_to(_boton_tactil(nombre)) < 62:
 				toques[ev.index] = nombre
 
 func _unhandled_input(ev: InputEvent):
@@ -916,7 +932,7 @@ func _unhandled_input(ev: InputEvent):
 		_fin_recibimiento()
 		get_viewport().set_input_as_handled()
 		return
-	var pausa_toque: bool = ev is InputEventScreenTouch and ev.pressed and ev.position.y < 80 and absf(ev.position.x - W / 2) < 120
+	var pausa_toque: bool = ev is InputEventScreenTouch and ev.pressed and ev.position.y < 80 and absf(ev.position.x - margen_x - W / 2) < 120
 	if ev.is_action_pressed("ui_cancel") or pausa_toque or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_START):
 		_pausar(estado != "pausa")
 
@@ -1048,8 +1064,8 @@ func _terminar():
 	ui.add_child(panel_fin)
 	var oscuro := ColorRect.new()
 	oscuro.color = Color(0, 0, 0, 0.55)
-	oscuro.position.y = -extra / 2
-	oscuro.size = Vector2(W, H + extra)
+	oscuro.position = Vector2(-margen_x, -extra / 2)
+	oscuro.size = Vector2(W + 2 * margen_x, H + extra)
 	oscuro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel_fin.add_child(oscuro)
 	_armar_estadisticas()
@@ -1083,8 +1099,6 @@ func _terminar():
 		botones_fin.append(b)
 	_marcar_fin(0)
 	Estilo.ayuda(panel_fin, [["◀ ▶", "Elegir"], ["ENTER", "Aceptar"]])
-	for c in panel_fin.get_children().slice(-2):   # la barra de ayuda, pegada abajo
-		c.position.y += extra / 2
 
 ## Tabla de estadísticas arriba del título, como en la tele: valor del local a la izquierda,
 ## del visitante a la derecha y una barra partida con los colores de cada uno.
@@ -1136,6 +1150,13 @@ func _marcar_fin(i: int):
 	for k in botones_fin.size():
 		Estilo.marcar(botones_fin[k], k == elegido_fin)
 
+## En el celular, si el juego pasa a segundo plano (llamada, cambio de app), queda en pausa.
+## NOTIFICATION_APPLICATION_PAUSED solo llega en Android e iOS: en PC no cambia nada.
+func _notification(what: int):
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		toques.clear()
+		_pausar(true)
+
 func _pausar(si: bool):
 	if si and estado in ["juego", "previa", "gol", "repeticion", "recibimiento"]:
 		set_meta("antes", estado)
@@ -1145,8 +1166,8 @@ func _pausar(si: bool):
 		ui.add_child(panel_pausa)
 		var oscuro := ColorRect.new()
 		oscuro.color = Color(0, 0, 0, 0.5)
-		oscuro.position.y = -extra / 2
-		oscuro.size = Vector2(W, H + extra)
+		oscuro.position = Vector2(-margen_x, -extra / 2)
+		oscuro.size = Vector2(W + 2 * margen_x, H + extra)
 		panel_pausa.add_child(oscuro)
 		Estilo.cinta(panel_pausa, "PAUSA", 170, 360, 34)
 		botones_pausa = []
@@ -1162,8 +1183,6 @@ func _pausar(si: bool):
 			botones_pausa.append(b)
 		_marcar_pausa(0)
 		Estilo.ayuda(panel_pausa, [["↑ ↓", "Elegir"], ["◀ ▶", "Volumen"], ["ENTER", "Aceptar"], ["ESC", "Seguir jugando"]])
-		for c in panel_pausa.get_children().slice(-2):   # la barra de ayuda, pegada abajo
-			c.position.y += extra / 2
 	elif not si and estado == "pausa":
 		estado = get_meta("antes", "juego")
 		if panel_pausa:
@@ -1175,9 +1194,21 @@ const PAUSA_ITEMS := ["seguir", "hinchada", "efectos", "menu"]
 const PAUSA_ICONOS := ["▶", "♫", "♪", "✕"]
 var botones_pausa: Array = []
 var elegido_pausa := 0
+var confirmar_abandono := false   # en liga/copa, "abandonar" pide un segundo toque
+const GOLES_ABANDONO := 3         # abandonar un partido de torneo cuenta como derrota 0-3
+
+## En liga y copa no se puede salir sin que cuente: salir es abandonar y perder 0-3.
+func _se_abandona() -> bool:
+	return en_torneo() and not Partida.mi_partido().is_empty()
+
 func _marcar_pausa(i: int):
 	elegido_pausa = wrapi(i, 0, botones_pausa.size())
-	var textos := {seguir = "SEGUIR (Esc)", menu = "SALIR AL MENÚ",
+	if PAUSA_ITEMS[elegido_pausa] != "menu":
+		confirmar_abandono = false
+	var salir := "SALIR AL MENÚ"
+	if _se_abandona():
+		salir = "¿SEGURO? PERDÉS 0-%d" % GOLES_ABANDONO if confirmar_abandono else "ABANDONAR (0-%d)" % GOLES_ABANDONO
+	var textos := {seguir = "SEGUIR" if OS.has_feature("mobile") else "SEGUIR (Esc)", menu = salir,
 		hinchada = "HINCHADA: ◀ %s ▶" % Partida.texto_volumen("hinchada"),
 		efectos = "EFECTOS: ◀ %s ▶" % Partida.texto_volumen("efectos")}
 	for k in botones_pausa.size():
@@ -1188,13 +1219,25 @@ func _marcar_pausa(i: int):
 func _accion_pausa(d: int):
 	match PAUSA_ITEMS[elegido_pausa]:
 		"seguir": _pausar(false)
-		"menu": _ir(Partida.MENU)
+		"menu":
+			if not _se_abandona():
+				_ir(Partida.MENU)
+			elif not confirmar_abandono:
+				confirmar_abandono = true
+				_marcar_pausa(elegido_pausa)
+			else:
+				_abandonar()
 		"hinchada", "efectos":
 			Partida.cambiar_volumen(PAUSA_ITEMS[elegido_pausa], d)
 			Partida.guardar()
 			if PAUSA_ITEMS[elegido_pausa] == "efectos":
 				_sonar("patada")   # para escuchar cómo queda
 			_marcar_pausa(elegido_pausa)
+
+## Abandonar un partido de liga o copa: cuenta como derrota 0-3 y se vuelve a la tabla o a los cruces.
+func _abandonar():
+	Partida.registrar_mi_resultado(0, GOLES_ABANDONO)
+	_ir(Partida.TORNEO)
 
 func _reiniciar():
 	_ir(Partida.PARTIDO)
@@ -1381,7 +1424,7 @@ func _draw():
 
 func _dibujar_estadio():
 	if fondo:
-		draw_texture_rect(fondo, Rect2(0, 0, W, H), false, [Color(0.55, 0.58, 0.8), Color(0.9, 0.9, 0.92), Color(0.95, 0.75, 0.62)][horario])
+		draw_texture_rect(fondo, Rect2(-margen_x, 0, W + 2 * margen_x, H), false, [Color(0.55, 0.58, 0.8), Color(0.9, 0.9, 0.92), Color(0.95, 0.75, 0.62)][horario])
 	elif tex_tribuna and tex_cancha:
 		_dibujar_tribuna()
 	else:
@@ -1389,9 +1432,9 @@ func _dibujar_estadio():
 		var cielo: Color = [Color("0b1330"), Color("7ec8f0"), Color("f08a4b")][horario]
 		if clima in [1, 4]:
 			cielo = cielo.darkened(0.35).lerp(Color("4a5160"), 0.4)
-		draw_rect(Rect2(0, 0, W, 110), cielo)
+		draw_rect(Rect2(-margen_x, 0, W + 2 * margen_x, 110), cielo)
 		if horario == 2:
-			draw_rect(Rect2(0, 70, W, 40), Color("f6c36a", 0.6))
+			draw_rect(Rect2(-margen_x, 70, W + 2 * margen_x, 40), Color("f6c36a", 0.6))
 		if horario > 0 and clima in [0, 3]:
 			draw_circle(Vector2(W / 2 + 260, 60 if horario == 1 else 96), 28, Color("fff3b0") if horario == 1 else Color("ffd27a"))
 		for lado in [140.0, W - 140.0]:     # torres de iluminación
@@ -1404,7 +1447,7 @@ func _dibujar_estadio():
 		# tribunas con franjas del club
 		for fila in 16:
 			var c: Color = est.c1 if (fila / 2) % 2 == 0 else est.c2
-			draw_rect(Rect2(0, 106 + fila * 22, W, 22), c.darkened(0.55 + 0.02 * (fila % 2)))
+			draw_rect(Rect2(-margen_x, 106 + fila * 22, W + 2 * margen_x, 22), c.darkened(0.55 + 0.02 * (fila % 2)))
 		var salto := 2.0 + festejo * 9.0
 		for p in publico:
 			var y: float = p[0].y - absf(sin(t * (3.0 + festejo * 6) + p[2])) * salto
@@ -1431,7 +1474,7 @@ func _dibujar_estadio():
 				draw_string_outline(fuente, Vector2(r.position.x, y_pub + 30), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, 5, Color(1, 1, 1, 0.8))
 				draw_string(fuente, Vector2(r.position.x, y_pub + 30), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, col)
 		else:
-			draw_rect(Rect2(0, y_pub, W, 42), Color("101828"))
+			draw_rect(Rect2(-margen_x, y_pub, W + 2 * margen_x, 42), Color("101828"))
 			for i in 6:
 				var x := i * 200.0 + fmod(t * 30.0, 200.0) - 200
 				var txt: String = PUBLICIDAD[posmod(i - int(t * 30.0 / 200.0), PUBLICIDAD.size())]
@@ -1447,10 +1490,10 @@ func _dibujar_estadio():
 			tinte = tinte.lerp(Color(0.95, 0.97, 1.0), 0.3)
 		var origen := Rect2(0, CANCHA_Y_ORIGEN, tex_cancha.get_width(), tex_cancha.get_height() - CANCHA_Y_ORIGEN)
 		var esc := W / tex_cancha.get_width()
-		draw_rect(Rect2(0, CANCHA_Y_DESTINO, W, H - CANCHA_Y_DESTINO), CESPED * tinte)
+		draw_rect(Rect2(-margen_x, CANCHA_Y_DESTINO, W + 2 * margen_x, H - CANCHA_Y_DESTINO), CESPED * tinte)
 		for i in 6:   # franjas suaves en el césped de adelante
 			var y := CANCHA_Y_DESTINO + origen.size.y * esc + i * 18.0
-			draw_rect(Rect2(0, y, W, 9), Color(1, 1, 1, 0.03))
+			draw_rect(Rect2(-margen_x, y, W + 2 * margen_x, 9), Color(1, 1, 1, 0.03))
 		draw_texture_rect_region(tex_cancha, Rect2(0, CANCHA_Y_DESTINO, W, origen.size.y * esc), origen, tinte)
 		if tex_barro and desgaste > 0.01:
 			# la embarrada se alinea por su propio círculo central y aparece de a poco
@@ -1461,7 +1504,7 @@ func _dibujar_estadio():
 	# la cancha
 	var pasto := Color("3f9a3a") if est.fondo == "" else Color("8a6a3c")
 	var y0 := SUELO - 60.0   # borde de atrás de la cancha
-	draw_rect(Rect2(0, y0, W, H - y0), pasto)
+	draw_rect(Rect2(-margen_x, y0, W + 2 * margen_x, H - y0), pasto)
 	if est.fondo == "":
 		for i in 9:
 			if i % 2 == 0:
@@ -1550,14 +1593,14 @@ func _elegir_tribuna():
 		filas_tribuna = propia[4]
 		tribuna_sin_cielo = true
 		for i in 40:
-			estrellas.append(Vector3(randf() * W, randf() * 260.0, randf_range(0.3, 1.0)))
+			estrellas.append(Vector3(randf_range(-margen_x, W + margen_x), randf() * 260.0, randf_range(0.3, 1.0)))
 	tribuna_asientos = Vector2(zonas_asientos[0].position.y, zonas_asientos[-1].end.y)
 
 ## Escala de la tribuna: cubre todo el ancho y llega hasta arriba de la pantalla (centrada).
 func _esc_tribuna() -> float:
 	if tribuna_sin_cielo:   # tienen el cielo aparte: alcanza con cubrir el ancho
-		return maxf(W / tex_tribuna.get_width(), CANCHA_Y_DESTINO / tribuna_cartel.y)
-	return maxf(W / tex_tribuna.get_width(), (CANCHA_Y_DESTINO + extra) / tribuna_cartel.y)
+		return maxf((W + 2 * margen_x) / tex_tribuna.get_width(), CANCHA_Y_DESTINO / tribuna_cartel.y)
+	return maxf((W + 2 * margen_x) / tex_tribuna.get_width(), (CANCHA_Y_DESTINO + extra) / tribuna_cartel.y)
 
 ## Cielo detrás de las tribunas propias (que vienen sin cielo): un degradé de arriba al horizonte
 ## según el horario (noche con estrellas, día celeste, atardecer naranja) y gris si llueve o hay
@@ -1572,7 +1615,9 @@ func _dibujar_cielo():
 	elif clima == 2:
 		c = [Color("1d2230"), Color("4a5468")] if horario == 0 else [Color("9aa3ae"), Color("d5dade")]
 	var abajo := CANCHA_Y_DESTINO
-	draw_polygon(PackedVector2Array([Vector2(0, -extra), Vector2(W, -extra), Vector2(W, abajo), Vector2(0, abajo)]),
+	var x0 := -margen_x
+	var x1 := W + margen_x
+	draw_polygon(PackedVector2Array([Vector2(x0, -extra), Vector2(x1, -extra), Vector2(x1, abajo), Vector2(x0, abajo)]),
 		PackedColorArray([c[0], c[0], c[1], c[1]]))
 	if horario == 0 and clima in [0, 3]:
 		for e in estrellas:
@@ -1600,7 +1645,7 @@ func _dibujar_tribuna():
 	_dibujar_bengalas(Vector2((W - ancho) / 2, arriba), esc, tinte)
 	if horario == 1 and clima in [0, 3] and not tribuna_sin_cielo:
 		# de día: aclarar el cielo nocturno de la imagen
-		draw_rect(Rect2(0, -extra, W, arriba + extra + 110 * esc), Color(0.5, 0.78, 0.95, 0.35))
+		draw_rect(Rect2(-margen_x, -extra, W + 2 * margen_x, arriba + extra + 110 * esc), Color(0.5, 0.78, 0.95, 0.35))
 	# publicidad sobre el cartel largo
 	var y_cartel := arriba + TRIBUNA_CARTEL_ARRIBA * esc
 	var alto := (TRIBUNA_CARTEL_ABAJO - TRIBUNA_CARTEL_ARRIBA) * esc
@@ -1612,7 +1657,7 @@ func _dibujar_tribuna():
 		col = Estilo.TINTA
 	var paso := 300.0
 	var corrido := fmod(t * 40.0, paso)
-	for i in 6:
+	for i in range(-ceili(margen_x / paso), 6 + ceili(margen_x / paso)):
 		var x := i * paso - corrido - paso / 2
 		var txt: String = PUBLICIDAD[posmod(i + int(t * 40.0 / paso), PUBLICIDAD.size())]
 		draw_string_outline(fuente, Vector2(x, y_cartel + alto * 0.72), txt, HORIZONTAL_ALIGNMENT_CENTER, paso, int(alto * 0.55), 5, Color(1, 1, 1, 0.8))
@@ -1902,8 +1947,8 @@ func _dibujar_carteles_publicidad(y: float, alto: float):
 	# tapar el cartel gris de la tribuna con un fondo oscuro (los carteles van encima)
 	var alto_h := (W / 2 - CARTEL_MARGEN - 6) / CARTEL_PROPORCION
 	var y_fondo := minf(y, y + alto / 2 - alto_h / 2) - 1
-	draw_rect(Rect2(0, y_fondo, W, maxf(alto, alto_h) + 2), Color("0a0f1c"))
-	draw_line(Vector2(0, y_fondo), Vector2(W, y_fondo), Color(1, 1, 1, 0.25), 2)
+	draw_rect(Rect2(-margen_x, y_fondo, W + 2 * margen_x, maxf(alto, alto_h) + 2), Color("0a0f1c"))
+	draw_line(Vector2(-margen_x, y_fondo), Vector2(W + margen_x, y_fondo), Color(1, 1, 1, 0.25), 2)
 	var n := carteles.size()
 	var ciclo := int(t / CARTEL_SEGUNDOS)
 	var resto := fmod(t, CARTEL_SEGUNDOS)
@@ -1921,7 +1966,7 @@ func _dibujar_carteles_publicidad(y: float, alto: float):
 		if fundido > 0.0:
 			_cartel_en(siguiente, hueco, fundido)
 		# detrás del arco de ese lado el cartel sigue: otro cartel, cortado justo en el borde
-		var costado := Rect2(0, hueco.position.y, x0, hueco.size.y) if i == 0 else Rect2(hueco.end.x + 3, hueco.position.y, W - hueco.end.x - 3, hueco.size.y)
+		var costado := Rect2(-margen_x, hueco.position.y, x0 + margen_x, hueco.size.y) if i == 0 else Rect2(hueco.end.x + 3, hueco.position.y, W + margen_x - hueco.end.x - 3, hueco.size.y)
 		var otro_a: Texture2D = carteles[(ciclo * 2 + i + 2) % n]
 		var otro_b: Texture2D = carteles[((ciclo + 1) * 2 + i + 2) % n]
 		_cartel_cortado(otro_a, costado, hueco.size, i == 0, 1.0 - fundido)
@@ -2140,10 +2185,10 @@ func _dibujar_hud():
 
 func _dibujar_repeticion():
 	var alto := H + extra
-	draw_rect(Rect2(0, 0, W, alto), Color(0.12, 0.16, 0.3, 0.16))   # tono de video viejo
+	draw_rect(Rect2(-margen_x, 0, W + 2 * margen_x, alto), Color(0.12, 0.16, 0.3, 0.16))   # tono de video viejo
 	# franjas de cine que entran al empezar
 	var franja := 26.0 * clampf(repe_t * 4, 0, 1)
-	draw_rect(Rect2(0, alto - franja, W, franja), Color(0, 0, 0, 0.85))
+	draw_rect(Rect2(-margen_x, alto - franja, W + 2 * margen_x, franja), Color(0, 0, 0, 0.85))
 	# cartel arriba a la izquierda, como en la tele
 	var caja := Rect2(14, 14, 236, 44)
 	draw_rect(caja, Color(0.04, 0.06, 0.12, 0.88))
@@ -2240,11 +2285,47 @@ func _dibujar_carteles():
 			draw_string_outline(fuente, Vector2(0, 326 + extra / 2), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, 8, Color(Estilo.TINTA, a))
 			draw_string(fuente, Vector2(0, 326 + extra / 2), cartel_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 26, Color(1, 1, 1, a))
 
+## Dónde va cada botón táctil (en coordenadas de la cancha, sin el `extra`): en pantallas anchas
+## se corren a los bordes reales, para los pulgares, sin meterse en la zona de la cámara.
+func _boton_tactil(n: String) -> Vector2:
+	var c: Vector2 = BOTONES_TACTILES[n]
+	if n == "pausa":
+		return Vector2(c.x - margen_x + seguro_izq, c.y - extra)   # arriba de todo, no abajo con los otros
+	return Vector2(c.x - margen_x + seguro_izq, c.y) if c.x < W / 2 else Vector2(c.x + margen_x - seguro_der, c.y)
+
+## Si la pantalla cambia de tamaño con el partido empezado (pantalla completa que termina de
+## aplicarse, celular que gira), se rearman las medidas y lo que depende de ellas.
+func _al_cambiar_tamano():
+	var e := maxf(0.0, get_viewport_rect().size.y - H)
+	var m := maxf(0.0, (get_viewport_rect().size.x - W) / 2)
+	if is_equal_approx(e, extra) and is_equal_approx(m, margen_x):
+		return
+	extra = e
+	margen_x = m
+	_calcular_zona_segura()
+	if ui:
+		ui.offset = Vector2(margen_x, extra / 2)
+	gotas.clear()
+	_armar_clima()
+	if tex_tribuna and not hinchas.is_empty():
+		_hornear_hinchada(Partida.colores_hinchada())
+	queue_redraw()
+
+func _calcular_zona_segura():
+	var z := Estilo.zona_segura(self)
+	seguro_izq = z.x
+	seguro_der = z.y
+
 func _dibujar_tactil():
-	var nombres := {izq = "◀", der = "▶", patada = "PATEAR", salto = "▲", poder = "PODER"}
+	var nombres := {izq = "◀", der = "▶", patada = "PATEAR", salto = "▲", poder = "PODER", pausa = "❚❚"}
 	for n in BOTONES_TACTILES:
-		var c: Vector2 = BOTONES_TACTILES[n]
+		var c: Vector2 = _boton_tactil(n)
 		var apretado: bool = n in toques.values()
+		if n == "pausa":
+			draw_circle(c, PAUSA_TACTIL_RADIO, Color(0, 0, 0, 0.35))
+			draw_arc(c, PAUSA_TACTIL_RADIO, 0, TAU, 32, Color(1, 1, 1, 0.6), 2)
+			draw_string(fuente, c + Vector2(-30, 7), nombres[n], HORIZONTAL_ALIGNMENT_CENTER, 60, 18, Color(1, 1, 1, 0.9))
+			continue
 		var col: Color = Color(1, 1, 1, 0.35 if apretado else 0.18)
 		if n == "poder" and jugadores[0].poder >= 1.0:
 			col = Color(1, 0.55, 0.1, 0.6)
@@ -2255,9 +2336,9 @@ func _dibujar_tactil():
 # ---------------------------------------------------------------- clima
 
 func _armar_clima():
-	var n: int = [0, 170, 130, 0, 230][clima]
+	var n: int = int([0, 170, 130, 0, 230][clima] * (W + 2 * margen_x) / W)
 	for i in n:
-		gotas.append(Vector2(randf() * W, randf() * (H + extra)))
+		gotas.append(Vector2(randf_range(-margen_x, W + margen_x), randf() * (H + extra)))
 
 func _mover_clima(dt: float):
 	if clima in [1, 4] and estado == "juego":
@@ -2277,8 +2358,8 @@ func _mover_clima(dt: float):
 		g.y += caida * dt
 		g.x += (viento * 0.25 + (sin(t * 2 + i) * 30.0 if clima == 2 else 0.0)) * dt
 		if g.y > H + extra:
-			g = Vector2(randf() * W, -10)
-		g.x = fposmod(g.x, W)
+			g = Vector2(randf_range(-margen_x, W + margen_x), -10)
+		g.x = fposmod(g.x + margen_x, W + 2 * margen_x) - margen_x
 		gotas[i] = g
 
 func _dibujar_clima():
@@ -2290,7 +2371,7 @@ func _dibujar_clima():
 		for g in gotas:
 			draw_circle(g, 2.5, Color(1, 1, 1, 0.85))
 	if relampago > 0.0:
-		draw_rect(Rect2(0, 0, W, H + extra), Color(1, 1, 1, relampago * 0.45))
+		draw_rect(Rect2(-margen_x, 0, W + 2 * margen_x, H + extra), Color(1, 1, 1, relampago * 0.45))
 	if clima != 0:
 		var txt: String = ["", "LLUVIA", "❄ NIEVE", "VIENTO", "TORMENTA"][clima]
 		if clima in [3, 4]:

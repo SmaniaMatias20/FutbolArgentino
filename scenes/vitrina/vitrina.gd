@@ -36,6 +36,7 @@ func _ready():
 			texturas[k] = load(TROFEOS[k])
 	lista = Partida.vitrina.duplicate()
 	lista.reverse()   # lo más nuevo primero
+	mouse_filter = Control.MOUSE_FILTER_IGNORE   # los clics y toques van a _unhandled_input
 	Estilo.fondo(self, load("res://assets/fondos/menu.png"), 0.35)
 	Estilo.cinta(self, "VITRINA", 40, 360, 28)
 	lienzo = Control.new()
@@ -238,6 +239,7 @@ func _unhandled_input(ev: InputEvent):
 	elif ev.is_action_pressed("ui_up"): _mover(-cols)
 	elif ev.is_action_pressed("ui_cancel"): _volver()
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		ev = make_input_local(ev)   # la pantalla puede estar corrida (Partida._centrar_pantalla)
 		for i in 2:
 			if SOLAPAS[i].has_point(ev.position):
 				_cambiar_solapa(i)

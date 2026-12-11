@@ -3,7 +3,7 @@ extends Control
 
 const PRINCIPAL := ["cpu", "versus", "liga", "copa", "vitrina", "opciones", "salir"]
 const OPCIONES := ["dificultad", "tiempo", "hinchada", "efectos", "pantalla", "controles", "volver"]
-const ICONOS := {continuar = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", vitrina = "♛", opciones = "≡", salir = "✕",
+const ICONOS := {continuar_liga = "▶", continuar_copa = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", vitrina = "♛", opciones = "≡", salir = "✕",
 	dificultad = "≡", tiempo = "◷", hinchada = "♫", efectos = "♪", pantalla = "□", controles = "✚", volver = "◀"}
 const ANCHO := 440.0
 const ALTO := 44.0
@@ -40,8 +40,15 @@ func _armar():
 		b.queue_free()
 	botones.clear()
 	items = OPCIONES.duplicate() if en_opciones else PRINCIPAL.duplicate()
-	if not en_opciones and Partida.hay_torneo_en_curso():
-		items.push_front("continuar")
+	if OS.has_feature("mobile"):   # en el celular siempre es pantalla completa y se juega tocando
+		items = items.filter(func(k): return not k in ["pantalla", "controles"])
+		# 2 jugadores necesita dos joysticks (el táctil es solo del jugador 1)
+		if Input.get_connected_joypads().size() < 2:
+			items.erase("versus")
+	if not en_opciones:
+		for tipo in ["copa", "liga"]:   # quedan liga arriba y copa abajo
+			if Partida.hay_torneo_en_curso(tipo):
+				items.push_front("continuar_" + tipo)
 	subtitulo.text = "OPCIONES" if en_opciones else ""
 	if en_opciones:
 		Estilo.ayuda_llenar(ayuda, [["↑ ↓", "Elegir"], ["◀ ▶", "Cambiar valor"], ["ENTER", "Aceptar"], ["ESC", "Volver al menú"]])
@@ -60,7 +67,7 @@ func _armar():
 	_pintar()
 
 func _textos() -> Dictionary:
-	return {continuar = "CONTINUAR " + ("LIGA" if Partida.torneo.get("tipo") == "liga" else "COPA"),
+	return {continuar_liga = "CONTINUAR LIGA", continuar_copa = "CONTINUAR COPA",
 		cpu = "PARTIDO VS PC", versus = "2 JUGADORES", liga = "TORNEO DE LIGA", copa = "COPA ARGENTINA",
 		vitrina = "VITRINA",
 		opciones = "OPCIONES", salir = "SALIR",
@@ -134,9 +141,10 @@ func _activar(d: int):
 			Partida.modo = Partida.Modo.LIGA; _ir(Partida.SELECCION)
 		"copa":
 			Partida.modo = Partida.Modo.COPA; _ir(Partida.SELECCION)
-		"continuar":
-			Partida.modo = Partida.Modo.LIGA if Partida.torneo.tipo == "liga" else Partida.Modo.COPA
-			_ir(Partida.TORNEO)
+		"continuar_liga":
+			Partida.modo = Partida.Modo.LIGA; _ir(Partida.TORNEO)
+		"continuar_copa":
+			Partida.modo = Partida.Modo.COPA; _ir(Partida.TORNEO)
 		"vitrina":
 			_ir(Partida.VITRINA)
 		"opciones":

@@ -2,7 +2,11 @@ extends Node
 ## Estado global: qué se eligió, torneos en curso (liga y Copa Argentina), opciones y guardado.
 
 enum Modo { CPU, VERSUS, LIGA, COPA }
-var modo := Modo.CPU
+var modo := Modo.CPU:
+	set(v):
+		modo = v
+		if v == Modo.LIGA: _tipo_torneo = "liga"
+		elif v == Modo.COPA: _tipo_torneo = "copa"
 
 ## Estadios de la Liga Profesional: [id del club dueño, nombre]. Toman los colores del club.
 ## Todos usan las tribunas y canchas dibujadas (assets/cancha/), que por ahora se repiten.
@@ -167,7 +171,10 @@ func _notification(what: int):
 
 ## Pantallas más altas que 16:9 (stretch "expand"): los menús, armados para 1152x648, quedan
 ## centrados en el alto; el partido usa el alto que sobra para mostrar más estadio (partido.gd).
+## Más anchas (celulares): todo queda centrado en el ancho; los fondos de los menús
+## (Estilo.fondo) y el estadio del partido se estiran a los costados.
 var _escena_vista: Node
+const ALTO_PC := 820   # = window_height_override de project.godot
 
 func _process(_dt: float):
 	if get_tree().current_scene != _escena_vista:
@@ -177,8 +184,9 @@ func _process(_dt: float):
 func _centrar_pantalla():
 	var vp := get_viewport()
 	var sobra := maxf(0.0, vp.get_visible_rect().size.y - 648.0)
+	var sobra_x := maxf(0.0, vp.get_visible_rect().size.x - 1152.0)
 	var es_partido := _escena_vista != null and _escena_vista.scene_file_path == PARTIDO
-	vp.canvas_transform = Transform2D(0, Vector2(0, 0.0 if es_partido else sobra / 2))
+	vp.canvas_transform = Transform2D(0, Vector2(sobra_x / 2, 0.0 if es_partido else sobra / 2))
 
 func _ready():
 	get_viewport().size_changed.connect(_centrar_pantalla)
@@ -190,6 +198,13 @@ func _ready():
 	_armar_estadios()
 	cargar()
 	estadio = clampi(estadio, 0, ESTADIOS.size() - 1)
+	# En PC se ve siempre lo mismo que en la ventana de 1152×820: en pantalla completa (o con la
+	# ventana estirada) se agranda sin recortar el estadio, con franjas a los costados si sobra.
+	# En el celular queda la base de 648 de alto con "expand", para que la cancha se vea más grande
+	# y los costados se llenen con más estadio (margen_x).
+	if not OS.has_feature("mobile"):
+		get_tree().root.content_scale_size = Vector2i(1152, ALTO_PC)
+		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	aplicar_pantalla()
 
 ## Pantalla completa o ventana (opción del menú). En celular y web no se toca.
@@ -245,8 +260,8 @@ func duracion() -> int:
 	return TIEMPOS[opciones.tiempo]
 
 ## Jugadores dibujados genéricos (assets/jugadores/<kit>.png), por colores de camiseta.
-const KITS := ["amarillo_negro", "azul_amarillo", "azul_rojo", "celeste_blanco", "marron_blanco",
-	"negro_blanco", "rojo_blanco", "verde_blanco", "verde_negro", "violeta_blanco"]
+const KITS := ["amarillo_negro", "azul_amarillo", "azul_blanco", "azul_rojo", "celeste_blanco", "marron_blanco",
+	"negro_blanco", "rojo_blanco", "verde_blanco", "verde_amarillo", "verde_negro", "violeta_blanco"]
 const COLORES_KIT := {amarillo = Color("f2c418"), azul = Color("1d3f8f"), rojo = Color("d21f2b"), celeste = Color("74acdf"),
 	marron = Color("6b3a1e"), negro = Color("1b1b1b"), blanco = Color("f4f4f4"), verde = Color("1f8a3c"), violeta = Color("5b2a86")}
 var _sprites := {}
@@ -383,7 +398,13 @@ func equipo_al_azar(menos := Vector2i(-1, -1)) -> Vector2i:
 ##   copa:  cruces de la ronda actual ([a, b]), ronda, eliminado
 ##   resultados: [a, b, ga, gb] de la última fecha/ronda;  campeon: -1 o índice
 ## }
-var torneo := {}
+## Se guardan una liga y una copa a la vez; `torneo` es la del modo actual (LIGA o COPA; en los
+## partidos sueltos, la última que se usó).
+var torneos := {liga = {}, copa = {}}
+var _tipo_torneo := "liga"
+var torneo: Dictionary:
+	get: return torneos[_tipo_torneo]
+	set(v): torneos[_tipo_torneo] = v
 const RONDAS_COPA := ["32avos de final", "16avos de final", "Octavos de final", "Cuartos de final", "Semifinal", "FINAL"]
 ## Participantes de la Copa: 64, o la potencia de 2 más grande que entre en los equipos visibles
 ## (con solo la Liga Profesional, 30 equipos → 16).
@@ -692,14 +713,15 @@ func total_titulos() -> int:
 		n += titulos[k].ligas + titulos[k].copas
 	return n
 
-func _torneo_valido() -> bool:
-	for v in torneo.get("equipos", []):
+func _torneo_valido(t: Dictionary) -> bool:
+	for v in t.get("equipos", []):
 		if v.x >= divisiones.size() or v.y >= divisiones[v.x].equipos.size():
 			return false
 	return true
 
-func hay_torneo_en_curso() -> bool:
-	return not torneo.is_empty() and torneo.campeon < 0
+func hay_torneo_en_curso(tipo := "") -> bool:
+	var t: Dictionary = torneos[tipo] if tipo != "" else torneo
+	return not t.is_empty() and t.campeon < 0
 
 func abandonar_torneo():
 	torneo = {}
@@ -714,7 +736,7 @@ func guardar():
 	c.set_value("progreso", "vitrina", vitrina)
 	c.set_value("progreso", "logros", logros)
 	c.set_value("opciones", "ajustes", ajustes)
-	c.set_value("torneo", "estado", torneo)
+	c.set_value("torneo", "torneos", torneos)
 	c.set_value("torneo", "seleccion", [equipo_j, modo])
 	c.save(ARCHIVO)
 
@@ -742,12 +764,18 @@ func cargar():
 	var a = c.get_value("opciones", "ajustes", {})
 	for k in a:
 		ajustes[k] = a[k]
-	torneo = c.get_value("torneo", "estado", {})
-	if not torneo.is_empty() and not _torneo_valido():
-		torneo = {}   # era de una división que ahora está oculta
+	var ts: Dictionary = c.get_value("torneo", "torneos", {})
+	var viejo: Dictionary = c.get_value("torneo", "estado", {})   # guardado viejo: un solo torneo
+	if ts.is_empty() and not viejo.is_empty():
+		ts = {viejo.tipo: viejo}
+	for k in torneos:
+		var t: Dictionary = ts.get(k, {})
+		torneos[k] = t if _torneo_valido(t) else {}   # si no, era de una división que ahora está oculta
 	var sel = c.get_value("torneo", "seleccion", [])
 	if sel.size() == 3:
 		sel = sel.slice(1)   # guardado viejo: [personaje, equipo, modo]
+	if sel.size() == 2:
+		modo = sel[1]
 	if sel.size() == 2 and not torneo.is_empty():
 		equipo_j = sel[0]
 		modo = sel[1]

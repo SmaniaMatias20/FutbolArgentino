@@ -24,6 +24,7 @@ En `data/equipos.json`, cada división tiene `"visible": true/false`. En la vers
 
 ## Jugadores dibujados (`assets/jugadores/`)
 1. Hoja original: PNG con **fondo transparente**, mirando a la **derecha**, 3 filas: correr (8 cuadros), salto (7), patada (6). Puede tener sombra y destello en la patada: se borran solos.
+   - Si la hoja viene con **fondo negro** en vez de transparente, pasarla antes por `python3 tools/quitar_fondo_negro.py hoja.png hoja_sin_fondo.png`. Arma la silueta con los píxeles con color y le devuelve el contorno negro. Ojo: ahí el destello de la patada también queda con contorno y no se borra solo; hay que taparlo a mano en la hoja (pintarlo de negro) antes de pasarla.
 2. Procesarla (necesita `pip install pillow numpy scipy`):
    ```
    python3 tools/procesar_jugador.py hoja.png azul_blanco

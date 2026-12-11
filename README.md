@@ -16,7 +16,7 @@ Juego de cabezones 1 contra 1 (estilo *Head Ball*) hecho en **Godot 4.6**, con e
 | Torneo de liga | Elegís tu equipo, que juega su división todos contra todos (Liga Profesional: 29 fechas), cada club de local en su estadio y con su hinchada. El resto de los partidos se simula. Tabla con PJ, G, E, P, DG y puntos. |
 | Copa Argentina | Elegís los participantes (16 en esta versión, 64 con todas las divisiones activas) y se juega a eliminación directa. |
 
-En la liga y la copa, después del equipo elegís la **dificultad del torneo** (y la duración de los partidos); queda fija hasta terminarlo. Cada club tiene un **nivel de 1 a 5 estrellas**: los rivales fuertes juegan mejor que los chicos, y en los partidos simulados los grandes salen campeones más seguido, pero no siempre. El torneo en curso se guarda: aparece **Continuar** en el menú.
+En la liga y la copa, después del equipo elegís la **dificultad del torneo** (y la duración de los partidos); queda fija hasta terminarlo. Cada club tiene un **nivel de 1 a 5 estrellas**: los rivales fuertes juegan mejor que los chicos, y en los partidos simulados los grandes salen campeones más seguido, pero no siempre. Se guardan una liga y una copa en curso a la vez: aparecen **Continuar liga** y **Continuar copa** en el menú. Abandonar un partido de torneo desde la pausa cuenta como derrota 0-3.
 
 **Vitrina:** dos solapas. En **Trofeos** queda cada Copa Argentina y cada Liga Profesional que ganás, con el escudo y el nombre del equipo que usaste, la dificultad y la fecha, y una plaqueta por cada clásico ganado. En **Logros** están los 15 desafíos (ganar 10 a 0, salir campeón invicto, ganarle a Boca en la Bombonera…), con medalla dorada los conseguidos.
 
@@ -44,7 +44,7 @@ Detalle completo en [docs/JUGABILIDAD.md](docs/JUGABILIDAD.md).
 | Poder | E, K o X | E o G | Shift o - | Y / RB |
 | Pausa | Esc | Esc | Esc | Start |
 
-En celular aparecen botones táctiles; tocar el marcador pausa. Los menús se manejan del todo con teclado (flechas, Enter, Esc), mouse o dedo; en Android el botón "atrás" hace de Esc.
+En celular aparecen botones táctiles pegados a los bordes, y un botón de pausa arriba a la izquierda (tocar el marcador también pausa); si salís de la app, el partido queda en pausa. Se adapta a pantallas anchas (20:9 y más): la cancha queda centrada y a los costados se ve más estadio. Los menús se manejan del todo con teclado (flechas, Enter, Esc), mouse o dedo; en Android el botón "atrás" hace de Esc.
 
 ## Documentación
 | Documento | Qué cuenta |
@@ -53,6 +53,7 @@ En celular aparecen botones táctiles; tocar el marcador pausa. Los menús se ma
 | [docs/CODIGO.md](docs/CODIGO.md) | Cómo está armado el código: escenas, scripts y flujo |
 | [docs/CONTENIDO.md](docs/CONTENIDO.md) | Cómo agregar equipos, jugadores dibujados, escudos, divisiones, estadios |
 | [docs/JUGADORES_FALTANTES.md](docs/JUGADORES_FALTANTES.md) | Jugadores dibujados (propios de cada club y genéricos por colores) y cuáles faltan |
+| [docs/IDEAS.md](docs/IDEAS.md) | Ideas para más adelante: modo carrera y Trofeo de Campeones |
 
 ## Estructura
 ```

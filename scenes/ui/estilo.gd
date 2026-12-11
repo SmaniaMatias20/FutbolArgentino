@@ -44,29 +44,64 @@ static func etiqueta(texto: String, tam: int, pos := Vector2.ZERO, caja_tam := V
 	l.add_theme_constant_override("outline_size", maxi(4, tam / 5))
 	return l
 
+## Ancho que sobra a cada costado en pantallas más anchas que 16:9 (celulares): las pantallas,
+## armadas para 1152 de ancho, quedan centradas (Partida._centrar_pantalla). En PC es 0.
+## Alto que sobra arriba y abajo (pantallas más altas que 16:9, como la ventana de PC de 1152×820):
+## las pantallas quedan centradas en el alto.
+static func margen_y(n: Node) -> float:
+	if not n.is_inside_tree():
+		return 0.0
+	return maxf(0.0, (n.get_viewport().get_visible_rect().size.y - 648.0) / 2)
+
+static func margen_x(n: Node) -> float:
+	if not n.is_inside_tree():
+		return 0.0
+	return maxf(0.0, (n.get_viewport().get_visible_rect().size.x - 1152.0) / 2)
+
+## Cuánto entran la cámara o los bordes curvos del celular a cada costado (x = izquierda,
+## y = derecha), en píxeles del juego. Fuera del celular, cero.
+static func zona_segura(n: Node) -> Vector2:
+	if not OS.has_feature("mobile") or not n.is_inside_tree():
+		return Vector2.ZERO
+	var ventana := Vector2(DisplayServer.window_get_size())
+	var segura := Rect2(DisplayServer.get_display_safe_area())
+	if ventana.x <= 0 or segura.size.x <= 0:
+		return Vector2.ZERO
+	var esc := n.get_viewport().get_visible_rect().size.x / ventana.x
+	return Vector2(clampf(segura.position.x * esc, 0.0, 120.0), clampf((ventana.x - segura.end.x) * esc, 0.0, 120.0))
+
 ## Fondo: un escenario, apenas oscurecido, que cubre la pantalla.
+## En pantallas más anchas que 16:9 (celulares) se estira a los costados, que quedan fuera de los
+## 1152 de ancho porque la pantalla está centrada (Partida._centrar_pantalla).
 static func fondo(padre: Control, textura: Texture2D, oscuro := 0.75):
+	var mx := margen_x(padre)
+	var my := margen_y(padre)
 	var negro := ColorRect.new()
 	negro.color = TINTA
-	negro.size = Vector2(1152, 648)
+	negro.position = Vector2(-mx, -my)
+	negro.size = Vector2(1152 + 2 * mx, 648 + 2 * my)
+	negro.mouse_filter = Control.MOUSE_FILTER_IGNORE   # que los clics y toques lleguen a la pantalla
 	padre.add_child(negro)
 	if textura:
 		var t := TextureRect.new()
 		t.texture = textura
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		t.size = Vector2(1152, 648)
+		t.position = Vector2(-mx, -my)
+		t.size = Vector2(1152 + 2 * mx, 648 + 2 * my)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t.modulate = Color(oscuro, oscuro, oscuro * 1.05)
 		padre.add_child(t)
 
 ## Cartel de título: cinta azul con borde dorado y franjas celestes y blancas a los costados.
 static func cinta(padre: Control, texto: String, centro_y: float, ancho := 520.0, tam := 30) -> Panel:
+	var mx := margen_x(padre)
 	for lado in [-1, 1]:
 		for i in 3:
 			var f := ColorRect.new()
 			f.color = [CELESTE, Color.WHITE, CELESTE][i]
-			f.size = Vector2(1152 / 2.0, 9)
-			f.position = Vector2(0 if lado < 0 else 576, centro_y - 13 + i * 9)
+			f.size = Vector2(1152 / 2.0 + mx, 9)
+			f.position = Vector2(-mx if lado < 0 else 576, centro_y - 13 + i * 9)
 			padre.add_child(f)
 	var c := Panel.new()
 	c.size = Vector2(ancho, 54)
@@ -218,18 +253,24 @@ static func copa(padre: Node, centro: Vector2, region: String, nivel: int, tam :
 static func ayuda(padre: Control, pares: Array) -> HBoxContainer:
 	var fondo_barra := ColorRect.new()
 	fondo_barra.color = Color(0, 0, 0, 0.6)
-	fondo_barra.position = Vector2(0, 612)
-	fondo_barra.size = Vector2(1152, 36)
+	var mx := margen_x(padre)
+	var my := margen_y(padre)   # pegada al borde de abajo de la pantalla
+	fondo_barra.position = Vector2(-mx, 612 + my)
+	fondo_barra.size = Vector2(1152 + 2 * mx, 36)
 	fondo_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	padre.add_child(fondo_barra)
 	var hb := HBoxContainer.new()
-	hb.position = Vector2(0, 612)
+	hb.position = Vector2(0, 612 + my)
 	hb.size = Vector2(1152, 36)
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_theme_constant_override("separation", 7)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	padre.add_child(hb)
 	ayuda_llenar(hb, pares)
+	# en el celular no hay teclado: la barra de teclas no se muestra (todo se toca)
+	if OS.has_feature("mobile"):
+		fondo_barra.visible = false
+		hb.visible = false
 	return hb
 
 static func ayuda_llenar(hb: HBoxContainer, pares: Array):
@@ -261,7 +302,7 @@ static func ayuda_llenar(hb: HBoxContainer, pares: Array):
 ## Botón "◀ VOLVER" arriba a la izquierda (para mouse y pantallas táctiles).
 static func boton_volver(padre: Control, accion: Callable, texto := "VOLVER") -> Panel:
 	var b := boton(texto, "◀", Vector2(160, 38), 16)
-	b.position = Vector2(14, 10)
+	b.position = Vector2(14 - margen_x(padre) + zona_segura(padre).x, 10)   # en la esquina, aunque la pantalla sea ancha
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:

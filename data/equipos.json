@@ -73,7 +73,7 @@
      "nombre": "Defensa y Justicia",
      "c1": "#f2c418",
      "c2": "#1f8a3c",
-     "kit": "amarillo_verde",
+     "kit": "verde_amarillo",
      "nivel": 3
     },
     {
@@ -94,7 +94,7 @@
     },
     {
      "id": "estudiantes_de_rio_cuarto",
-     "nombre": "Estudiantes de Río Cuarto",
+     "nombre": "Estudiantes de RC",
      "c1": "#74acdf",
      "c2": "#f4f4f4",
      "kit": "celeste_blanco",
