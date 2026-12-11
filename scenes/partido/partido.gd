@@ -49,6 +49,8 @@ var tex_pelota: Texture2D
 var tex_cancha: Texture2D
 var tex_cartel: Texture2D
 var tex_tribuna: Texture2D
+var tex_marcador: Texture2D
+var tex_transmision: Texture2D
 var desplazo := Vector2.ZERO
 var cartel := ""
 var cartel_sub := ""
@@ -84,7 +86,7 @@ var reproductor: Array = []
 func _ready():
 	randomize()
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
-	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cartel", "res://assets/cancha/cartel.png"]]:
+	for par in [["tex_red", "res://assets/arco/red.png"], ["tex_palo", "res://assets/arco/palo.png"], ["tex_pelota", "res://assets/pelota/pelota.png"], ["tex_cartel", "res://assets/cancha/cartel.png"], ["tex_marcador", "res://assets/hud/marcador.png"], ["tex_transmision", "res://assets/hud/transmision.png"]]:
 		if ResourceLoader.exists(par[1]):
 			set(par[0], load(par[1]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -1066,7 +1068,61 @@ func _dibujar_jugador(j: Dictionary):
 			var a := t * 6 + TAU * i / 3
 			draw_string(fuente, j.pos + Vector2(cos(a) * 34 - 8, -R - 6 + sin(a) * 8), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Estilo.ORO)
 
+## Marcador dibujado (assets/hud/marcador.png, 2085×338). Posiciones de cada hueco en la imagen.
+const MARCADOR_ANCHO := 720.0
+const MARC_ESCUDO := [122.0, 1960.0]       # centro x de los escudos (izquierda, derecha)
+const MARC_NOMBRE := [[215.0, 735.0], [1345.0, 1865.0]]   # desde / hasta x de los nombres
+const MARC_GOLES := [830.0, 1252.0]        # centro x de los goles
+const MARC_RELOJ := 1040.0                 # centro x del reloj
+const MARC_CENTRO_Y := 208.0               # centro y de la franja
+
 func _dibujar_hud():
+	if tex_marcador:
+		_dibujar_marcador()
+	else:
+		_dibujar_marcador_simple()
+	if tex_transmision:   # logo de la transmisión, arriba a la derecha
+		var ancho := 150.0
+		var alto := ancho * tex_transmision.get_height() / tex_transmision.get_width()
+		draw_texture_rect(tex_transmision, Rect2(W - ancho - 12, 12, ancho, alto), false, Color(1, 1, 1, 0.95))
+	_dibujar_carteles()
+
+func _texto_hud(pos: Vector2, txt: String, ancho: float, tam: int, col: Color, al := HORIZONTAL_ALIGNMENT_CENTER):
+	draw_string_outline(fuente, pos, txt, al, ancho, tam, maxi(3, tam / 6), Color("06101f"))
+	draw_string(fuente, pos, txt, al, ancho, tam, col)
+
+func _dibujar_marcador():
+	var esc := MARCADOR_ANCHO / tex_marcador.get_width()
+	var o := Vector2((W - MARCADOR_ANCHO) / 2, 0)
+	draw_texture_rect(tex_marcador, Rect2(o, Vector2(tex_marcador.get_width(), tex_marcador.get_height()) * esc), false)
+	var cy := o.y + MARC_CENTRO_Y * esc
+	for k in 2:
+		var j: Dictionary = jugadores[k]
+		var e := 46.0
+		Escudo.dibujar(self, Rect2(Vector2(o.x + MARC_ESCUDO[k] * esc - e / 2, cy - e / 2), Vector2(e, e)), j.equipo)
+		var nom: String = j.equipo.nombre.to_upper()
+		var x0: float = o.x + MARC_NOMBRE[k][0] * esc
+		var ancho: float = (MARC_NOMBRE[k][1] - MARC_NOMBRE[k][0]) * esc
+		var tam := 18 if nom.length() <= 12 else (14 if nom.length() <= 17 else 11)
+		_texto_hud(Vector2(x0, cy + tam * 0.36), nom, ancho, tam, Color.WHITE)
+		_texto_hud(Vector2(o.x + MARC_GOLES[k] * esc - 30, cy + 15), str(j.goles), 60, 40, Estilo.ORO)
+		# barra de poder debajo del marcador
+		if Partida.poder_activo():
+			var barra := Rect2(x0 + 6, o.y + tex_marcador.get_height() * esc + 2, ancho - 12, 9)
+			draw_rect(barra, Color(0, 0, 0, 0.55))
+			var lleno := barra
+			lleno.size.x *= j.poder
+			if k == 1:
+				lleno.position.x = barra.end.x - lleno.size.x
+			var col: Color = Color(1, 0.55 + sin(t * 12) * 0.2, 0.1) if j.poder >= 1.0 else Color("74acdf")
+			draw_rect(lleno, col)
+			draw_rect(barra, Color(1, 1, 1, 0.8), false, 1.5)
+			if j.poder >= 1.0 and not j.poder_listo:
+				_texto_hud(Vector2(barra.position.x, barra.end.y + 14), "¡PODER LISTO!", barra.size.x, 12, Estilo.ORO)
+	var reloj := "ORO" if gol_de_oro else ("+" if tiempo_extra else "") + "%d" % int(ceil(tiempo))
+	_texto_hud(Vector2(o.x + MARC_RELOJ * esc - 40, cy + 9), reloj, 80, 24 if reloj.length() < 4 else 18, Color("ff5a4a") if tiempo < 10 and not gol_de_oro else Color.WHITE)
+
+func _dibujar_marcador_simple():
 	# marcador
 	var cx := W / 2
 	var caja := Rect2(cx - 300, 8, 600, 70)
@@ -1096,6 +1152,8 @@ func _dibujar_hud():
 	var reloj := "ORO" if gol_de_oro else ("+" if tiempo_extra else "") + str(int(ceil(tiempo)))
 	draw_rect(Rect2(cx - 22, 20, 44, 32), Color("0c1020"))
 	draw_string(fuente, Vector2(cx - 22, 44), reloj, HORIZONTAL_ALIGNMENT_CENTER, 44, 20 if reloj.length() < 3 else 16, Color("ff5a4a") if tiempo < 10 and not gol_de_oro else Color.WHITE)
+
+func _dibujar_carteles():
 	# cartel grande
 	if cartel_t > 0.0:
 		var entra := clampf((2.4 - cartel_t) * 6, 0.0, 1.0) if cartel_t > 1.0 else 1.0
@@ -1158,5 +1216,5 @@ func _dibujar_clima():
 		var txt: String = ["", "LLUVIA", "❄ NIEVE", "VIENTO", "TORMENTA"][clima]
 		if clima in [3, 4]:
 			txt += "  " + ("➜" if viento > 0 else "⬅") + " %d" % int(absf(viento) / 30.0)
-		draw_string_outline(fuente, Vector2(W / 2 - 150, 98), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 4, Estilo.TINTA)
-		draw_string(fuente, Vector2(W / 2 - 150, 98), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, Color.WHITE)
+		draw_string_outline(fuente, Vector2(W / 2 - 150, 150), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, 4, Estilo.TINTA)
+		draw_string(fuente, Vector2(W / 2 - 150, 150), txt, HORIZONTAL_ALIGNMENT_CENTER, 300, 15, Color.WHITE)
