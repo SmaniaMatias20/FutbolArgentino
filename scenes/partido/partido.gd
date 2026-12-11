@@ -960,16 +960,22 @@ func _dibujar_tribuna():
 const PUBLICIDAD_IMAGENES := ["coke_cola", "campair", "guaimayen", "matias_smania"]
 const CARTEL_SEGUNDOS := 5.0
 const CARTEL_FUNDIDO := 0.7
+const CARTEL_MARGEN := 112.0   # lo que tapan los arcos a cada lado
 var carteles: Array = []
 
 func _dibujar_carteles_publicidad(y: float, alto: float):
+	# tapar el cartel gris de la tribuna con un fondo oscuro (los carteles van encima)
+	draw_rect(Rect2(0, y - 1, W, alto + 2), Color("0a0f1c"))
+	draw_line(Vector2(0, y - 1), Vector2(W, y - 1), Color(1, 1, 1, 0.25), 2)
 	var n := carteles.size()
 	var ciclo := int(t / CARTEL_SEGUNDOS)
 	var resto := fmod(t, CARTEL_SEGUNDOS)
 	var fundido := clampf((resto - (CARTEL_SEGUNDOS - CARTEL_FUNDIDO)) / CARTEL_FUNDIDO, 0.0, 1.0)
 	for i in 2:
 		# rellenan el cartel gris: cada uno ocupa media franja, dentro del borde
-		var hueco := Rect2(i * W / 2 + (8 if i == 0 else 2), y + alto * 0.07, W / 2 - 10, alto * 0.86)
+		# entre los dos arcos, para que no los tapen: cada uno media franja
+		var x0 := CARTEL_MARGEN + i * (W / 2 - CARTEL_MARGEN)
+		var hueco := Rect2(x0 + 3, y + 2, W / 2 - CARTEL_MARGEN - 6, alto - 4)
 		var actual: Texture2D = carteles[(ciclo * 2 + i) % n]
 		var siguiente: Texture2D = carteles[((ciclo + 1) * 2 + i) % n]
 		_cartel_en(actual, hueco, 1.0 - fundido)
@@ -977,17 +983,12 @@ func _dibujar_carteles_publicidad(y: float, alto: float):
 			_cartel_en(siguiente, hueco, fundido)
 
 func _cartel_en(tex: Texture2D, hueco: Rect2, a: float):
-	# llena el hueco; si sobra imagen, se recorta parejo arriba y abajo (o a los costados)
-	var asp_t := float(tex.get_width()) / tex.get_height()
-	var asp_h := hueco.size.x / hueco.size.y
-	var origen := Rect2(0, 0, tex.get_width(), tex.get_height())
-	if asp_t < asp_h:
-		var h := tex.get_width() / asp_h
-		origen = Rect2(0, (tex.get_height() - h) / 2, tex.get_width(), h)
-	else:
-		var w := tex.get_height() * asp_h
-		origen = Rect2((tex.get_width() - w) / 2, 0, w, tex.get_height())
-	draw_texture_rect_region(tex, hueco, origen, Color(1, 1, 1, a))
+	# entra entero en el hueco (sin recortar nada), centrado
+	var asp := float(tex.get_width()) / tex.get_height()
+	var tam := Vector2(hueco.size.x, hueco.size.x / asp)
+	if tam.y > hueco.size.y:
+		tam = Vector2(hueco.size.y * asp, hueco.size.y)
+	draw_texture_rect(tex, Rect2(hueco.get_center() - tam / 2, tam), false, Color(1, 1, 1, a))
 
 func _elipse(c: Vector2, r: Vector2, col: Color):
 	var pts := PackedVector2Array()
