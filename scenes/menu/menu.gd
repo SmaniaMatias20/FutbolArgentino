@@ -70,9 +70,7 @@ func _armar():
 	_pintar()
 
 func _textos() -> Dictionary:
-	var racha := Partida.racha_actual()
-	var desafio := "DESAFÍO DEL DÍA" + ("  ✔" if Partida.desafio_cumplido_hoy() else "  ●") + ("   RACHA %d" % racha if racha > 0 else "")
-	return {desafio = desafio, continuar_liga = "CONTINUAR LIGA", continuar_copa = "CONTINUAR COPA",
+	return {desafio = "DESAFÍO DEL DÍA", continuar_liga = "CONTINUAR LIGA", continuar_copa = "CONTINUAR COPA",
 		cpu = "PARTIDO VS PC", versus = "2 JUGADORES", liga = "TORNEO DE LIGA", copa = "COPA ARGENTINA",
 		vitrina = "VITRINA",
 		opciones = "OPCIONES", salir = "SALIR",

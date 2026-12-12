@@ -255,7 +255,7 @@ Solo de noche y con público: cuando faltan 15 segundos (o durante todo el gol d
 
 ## Desafío del día
 
-- Primera opción del menú: **DESAFÍO DEL DÍA** (● si no lo jugaste hoy, ✔ si ya lo cumpliste, y la racha).
+- Primera opción del menú: **DESAFÍO DEL DÍA** (solo el nombre; la racha se ve al entrar).
 - Cambia a la medianoche del dispositivo. Se arma con el azar sembrado con la fecha (`Partida.desafio_de(fecha)`), así que el mismo día es el mismo desafío para todos, sin servidor.
 - Siempre jugás con un equipo chico (no de los cinco grandes) contra un rival (65 % de las veces un grande), de local o de visitante, con clima y horario sorteados; 20 % de las veces en modo Especial. Dificultad Normal entre semana y Difícil el fin de semana (a veces un punto más).
 - Objetivos (`Partida.OBJETIVOS`): ganar, ganar por 2, ganar sin recibir goles, ganar con un gol de cabeza, ganar metiendo 3, y "dalo vuelta" (arrancás 0-1).
