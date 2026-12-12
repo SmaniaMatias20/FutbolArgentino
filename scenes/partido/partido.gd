@@ -79,6 +79,7 @@ var cartel_t := 0.0
 var t := 0.0                    # reloj general para animaciones
 var sacudida := 0.0
 var festejo := 0.0              # la tribuna salta más después de un gol
+var retumbo := 0.0              # el estadio retumba (gol, hinchada que explota): vaivén lento de la cámara
 var bronca := 0.0               # y se enoja o se agarra la cabeza si el gol es del visitante
 
 var est: Dictionary
@@ -276,6 +277,7 @@ func _physics_process(dt: float):
 	cartel_t = maxf(0.0, cartel_t - dt)
 	sacudida = maxf(0.0, sacudida - dt * 2.5)
 	festejo = maxf(0.0, festejo - dt * 0.4)
+	retumbo = maxf(0.0, retumbo - dt * 0.35)
 	bronca = maxf(0.0, bronca - dt * 0.4)
 	_sonido_tribuna(dt)
 	if panel_controles:
@@ -907,6 +909,8 @@ func _revisar_gol(p: Dictionary):
 	if j.local:
 		_tirar_bengalas(3 if es_clasico else randi_range(2, 3))
 	sacudida = 0.7
+	retumbo = maxf(retumbo, 1.0 if j.local else 0.45)   # con gol del local se viene abajo el estadio
+	_vibrar(450 if j.local else 250)
 	p.vel *= 0.3
 	p.fuego = false
 	if silencio_t > 0.0 and canto:   # con el gol se acaba el silencio
@@ -1443,6 +1447,8 @@ func _proximo_tema():
 	tema_actual = (tema_actual + 1) % temas.size()
 	canto.stream = load(temas[tema_actual])
 	canto.play()
+	if estado == "juego":
+		retumbo = maxf(retumbo, 0.35)   # arranca un tema nuevo: la tribuna explota y salta
 
 func _sonar(nombre: String, vol := 1.0):
 	var efectos := Partida.volumen("efectos")
@@ -1474,8 +1480,7 @@ func _armar_publico():
 			x += randf_range(11, 17)
 
 func _draw():
-	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10
-	desplazo = off + Vector2(0, extra)   # sacudida + lo que sobra de alto (la cancha va abajo)
+	desplazo = _temblor_camara() + Vector2(0, extra)   # sacudida + lo que sobra de alto (la cancha va abajo)
 	draw_set_transform(desplazo)
 	_dibujar_estadio()
 	_dibujar_arco(-1, false)
@@ -2701,6 +2706,8 @@ func _gol_extra(p: Dictionary, anota: int):
 	festejo = 1.0 if j.local else 0.0
 	bronca = 0.0 if j.local else 1.0
 	sacudida = 0.4
+	retumbo = maxf(retumbo, 0.8 if j.local else 0.4)
+	_vibrar(350)
 	_sonar("gol")
 
 func _dibujar_pelotas_extra():
@@ -2718,3 +2725,27 @@ func _dibujar_pelotas_extra():
 	pelota = principal
 	tex_pelota = tex
 	rastro = rastro_p
+
+# ---- temblor de cámara: "se mueve la cancha"
+
+## Sacudida corta (golpes, goles) + el estadio que retumba: la cancha sube y baja al ritmo
+## del salto de la hinchada. Lo regula Opciones → Temblor de cámara (0 = nada).
+func _temblor_camara() -> Vector2:
+	var k := Partida.temblor()
+	if k <= 0.0:
+		return Vector2.ZERO
+	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * sacudida * 10 * k
+	var gente := Partida.asistencia()
+	# la hinchada salta: festejo después de un gol, recibimiento y retumbo
+	var salto := maxf(retumbo, festejo * 0.6) * gente
+	if salto > 0.01:
+		var pulso := absf(sin(t * PI * 2.3))          # ~2,3 saltos por segundo, como el bombo
+		off.y += pulso * salto * 9.0 * k
+		off.x += sin(t * PI * 1.15) * salto * 3.0 * k
+		off += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * retumbo * gente * 2.5 * k   # vibra el cemento
+	return off
+
+func _vibrar(ms: int):
+	var k := Partida.temblor()
+	if k > 0.0 and OS.has_feature("mobile"):
+		Input.vibrate_handheld(int(ms * k))

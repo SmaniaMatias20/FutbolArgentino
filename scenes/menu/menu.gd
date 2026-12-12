@@ -2,7 +2,7 @@ extends Control
 ## Menú principal: modos de juego y opciones. Teclado (↑ ↓ Enter, Esc vuelve), mouse o dedo.
 
 const PRINCIPAL := ["cpu", "versus", "liga", "copa", "vitrina", "opciones", "salir"]
-const OPCIONES := ["dificultad", "tiempo", "hinchada", "efectos", "pantalla", "controles", "volver"]
+const OPCIONES := ["dificultad", "tiempo", "hinchada", "efectos", "temblor", "pantalla", "controles", "volver"]
 const ICONOS := {continuar_liga = "▶", continuar_copa = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", vitrina = "♛", opciones = "≡", salir = "✕",
 	dificultad = "≡", tiempo = "◷", hinchada = "♫", efectos = "♪", pantalla = "□", controles = "✚", volver = "◀"}
 const ANCHO := 440.0
@@ -75,6 +75,7 @@ func _textos() -> Dictionary:
 		tiempo = "TIEMPO: ◀ %d SEG ▶" % Partida.duracion(),
 		hinchada = "HINCHADA: ◀ %s ▶" % Partida.texto_volumen("hinchada"),
 		efectos = "EFECTOS: ◀ %s ▶" % Partida.texto_volumen("efectos"),
+		temblor = "TEMBLOR DE CÁMARA: ◀ %s ▶" % Partida.TEMBLORES[Partida.nivel_temblor()][0],
 		pantalla = "PANTALLA: ◀ %s ▶" % ("COMPLETA" if Partida.opciones.get("pantalla_completa", false) else "VENTANA"),
 		controles = "CONTROLES", volver = "VOLVER"}
 
@@ -160,6 +161,11 @@ func _activar(d: int):
 		"hinchada", "efectos":
 			Partida.cambiar_volumen(items[elegido], d)
 			Partida.guardar(); _pintar()
+		"temblor":
+			Partida.opciones.temblor = wrapi(Partida.nivel_temblor() + d, 0, Partida.TEMBLORES.size())
+			Partida.guardar(); _pintar()
+			if Partida.temblor() > 0.0 and OS.has_feature("mobile"):
+				Input.vibrate_handheld(int(120 * Partida.temblor()))   # para sentir cómo queda
 		"pantalla":
 			Partida.opciones.pantalla_completa = not Partida.opciones.get("pantalla_completa", false)
 			Partida.aplicar_pantalla()

@@ -382,6 +382,15 @@ func sprite_de(e: Dictionary) -> Texture2D:
 func _dist(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
+## Temblor de cámara (goles, hinchada saltando) y vibración del celular: [nombre, fuerza].
+const TEMBLORES := [["NO", 0.0], ["SUAVE", 0.5], ["NORMAL", 1.0], ["FUERTE", 1.6]]
+
+func nivel_temblor() -> int:
+	return clampi(int(opciones.get("temblor", 2)), 0, TEMBLORES.size() - 1)
+
+func temblor() -> float:
+	return TEMBLORES[nivel_temblor()][1]
+
 ## Botines: [nombre, color]. Color() vacío = los del sprite (negros).
 const BOTINES := [["Clásicos", null], ["Fluo", Color(0.67, 1.0, 0.16)]]
 var _sprites_botin := {}

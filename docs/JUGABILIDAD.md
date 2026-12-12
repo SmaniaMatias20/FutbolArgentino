@@ -237,3 +237,10 @@ Cada 14 a 24 segundos (el primero entre 8 y 14) pasa un evento al azar, de a uno
 | Controles invertidos | 10 s | Izquierda y derecha dadas vuelta para los humanos (teclado, joystick y táctil); saltar, patear y poder no cambian. La PC está confundida los primeros 2,5 s y después se acostumbra. Prueba: `tools/prueba_invertidos.gd` |
 | Bengalas a la cancha | 16 s | Caen 3 bengalas desde la tribuna (una por tercio de cancha) y largan humo 8 s con los colores del local; un velo parejo tapa toda la pantalla pero se sigue viendo el juego, y el humo se disipa solo. No sale sin público. Prueba: `tools/prueba_humo.gd` |
 | Tres pelotas | 15 s | Caen 2 pelotas más desde la tribuna (con el dibujo de otras pelotas del juego). Un gol con una extra vale y se sigue jugando sin saque; esa pelota se va. Un gol con la principal es un gol normal y en el saque se van las extra. En gol de oro o gol límite, el gol con una extra cuenta como gol normal. La PC va a la pelota que tiene más cerca. Al terminar se llevan las que quedan. Prueba: `tools/prueba_pelotas.gd` |
+
+## Temblor de cámara
+
+- Golpes y goles: sacudida corta (como antes).
+- **Retumbo**: la cancha sube y baja al ritmo del salto de la hinchada (~2,3 saltos por segundo) y vibra el cemento. Pasa con los goles (fuerte con gol del local, más suave con gol visitante), cuando arranca un tema nuevo de la hinchada, en el recibimiento y en el festejo. Es proporcional a la cantidad de público: sin gente no tiembla.
+- En el celular, los goles además hacen vibrar el teléfono.
+- Opciones → **Temblor de cámara**: No / Suave / Normal (por defecto) / Fuerte. Con "No" no hay sacudida, retumbo ni vibración.
