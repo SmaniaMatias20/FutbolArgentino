@@ -244,3 +244,7 @@ Cada 14 a 24 segundos (el primero entre 8 y 14) pasa un evento al azar, de a uno
 - **Retumbo**: la cancha sube y baja al ritmo del salto de la hinchada (~2,3 saltos por segundo) y vibra el cemento. Pasa con los goles (fuerte con gol del local, más suave con gol visitante), cuando arranca un tema nuevo de la hinchada, en el recibimiento y en el festejo. Es proporcional a la cantidad de público: sin gente no tiembla.
 - En el celular, los goles además hacen vibrar el teléfono.
 - Opciones → **Temblor de cámara**: No / Suave / Normal (por defecto) / Fuerte. Con "No" no hay sacudida, retumbo ni vibración.
+
+## Luces de celulares
+
+Solo de noche y con público: cuando faltan 15 segundos (o durante todo el gol de oro), 3 de cada 10 hinchas levantan el celular con la linterna prendida. Se van prendiendo de a uno, mueven el brazo de lado a lado y la tribuna queda en penumbra para que se luzcan. Al terminar el partido se apagan de a poco.

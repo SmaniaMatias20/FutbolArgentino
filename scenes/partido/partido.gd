@@ -1719,6 +1719,7 @@ func _dibujar_tribuna():
 	var tinte: Color = [Color.WHITE, Color(1, 1, 1), Color(1.0, 0.86, 0.76)][horario]
 	if clima in [1, 4]:
 		tinte = tinte.darkened(0.25)
+	tinte = tinte.darkened(0.4 * celulares_luz)   # con las linternas prendidas, la tribuna queda en penumbra
 	if tribuna_sin_cielo:
 		_dibujar_cielo()
 	draw_texture_rect(tex_tribuna, Rect2((W - ancho) / 2, arriba, ancho, tex_tribuna.get_height() * esc), false, tinte)
@@ -1886,6 +1887,7 @@ func _dibujar_hinchada(origen: Vector2, esc: float, tinte: Color):
 			var compas := (int(t / periodo) + f) % 2
 			var dy := absf(sin(t * (3.0 + festejo * 7.0) + f * 0.8)) * salto
 			draw_texture(hinchada_tex[momento][compas][f], origen + Vector2(0, (hinchas_filas[f] - HINCHA_ALTO) * esc - dy), luz)
+	_dibujar_celulares(origen, esc)
 	_dibujar_trapos(origen, esc, tinte)   # los trapos del recibimiento, detrás de los tirantes
 	_dibujar_tirantes(origen, esc, luz)
 
@@ -2631,19 +2633,7 @@ func _mover_humo_cancha(dt: float):
 func _dibujar_humo_cancha():
 	if humo_cancha.is_empty() and bengalas_cancha.is_empty():
 		return
-	if tex_nube == null:
-		var g := GradientTexture2D.new()
-		g.width = 64
-		g.height = 64
-		g.fill = GradientTexture2D.FILL_RADIAL
-		g.fill_from = Vector2(0.5, 0.5)
-		g.fill_to = Vector2(1.0, 0.5)
-		var gr := Gradient.new()
-		gr.set_color(0, Color(1, 1, 1, 1))
-		gr.set_color(1, Color(1, 1, 1, 0))
-		gr.add_point(0.55, Color(1, 1, 1, 0.6))
-		g.gradient = gr
-		tex_nube = g
+	_preparar_nube()
 	# velo parejo sobre toda la pantalla, del color del local: crece con el humo y se va con él
 	var velo := clampf(humo_cancha.size() / 140.0, 0.0, 1.0)
 	if velo > 0.0:
@@ -2657,6 +2647,24 @@ func _dibujar_humo_cancha():
 		var c: Color = h.color
 		c.a = a
 		draw_texture_rect(tex_nube, Rect2(h.pos + desplazo - Vector2(h.r, h.r), Vector2(h.r, h.r) * 2), false, c)
+	_dibujar_bengalas_cancha()
+
+func _preparar_nube():
+	if tex_nube == null:
+		var g := GradientTexture2D.new()
+		g.width = 64
+		g.height = 64
+		g.fill = GradientTexture2D.FILL_RADIAL
+		g.fill_from = Vector2(0.5, 0.5)
+		g.fill_to = Vector2(1.0, 0.5)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gr.add_point(0.55, Color(1, 1, 1, 0.6))
+		g.gradient = gr
+		tex_nube = g
+
+func _dibujar_bengalas_cancha():
 	for b in bengalas_cancha:   # la bengala encendida, con su brillo
 		if b.en_piso and b.vida >= HUMO_EMITE:
 			continue
@@ -2749,3 +2757,37 @@ func _vibrar(ms: int):
 	var k := Partida.temblor()
 	if k > 0.0 and OS.has_feature("mobile"):
 		Input.vibrate_handheld(int(ms * k))
+
+# ---- luces de celulares: de noche, en los últimos segundos, la tribuna prende las linternas
+
+const CELULARES_DESDE := 15.0   # segundos que faltan cuando empiezan a prenderse
+const CELULARES_PARTE := 0.3    # de cada 10 hinchas, 3 levantan el celular
+var celulares_luz := 0.0        # 0 = apagados, 1 = todos prendidos (sube y baja de a poco)
+
+func _celulares_quieren() -> bool:
+	if horario != 0 or Partida.asistencia() <= 0.0:
+		return false
+	if gol_de_oro:
+		return estado in ["juego", "gol", "repeticion", "previa"]
+	return estado in ["juego", "gol", "repeticion", "previa"] and tiempo <= CELULARES_DESDE
+
+func _dibujar_celulares(origen: Vector2, esc: float):
+	celulares_luz = move_toward(celulares_luz, 1.0 if _celulares_quieren() else 0.0, get_process_delta_time() * 0.6)
+	if celulares_luz <= 0.0 or hinchas.is_empty():
+		return
+	_preparar_nube()
+	for i in hinchas.size():
+		var h: Dictionary = hinchas[i]
+		var azar := fmod(i * 0.6180339 + h.fila * 0.137, 1.0)   # fijo por hincha: siempre los mismos
+		if azar > CELULARES_PARTE:
+			continue
+		# se van prendiendo de a uno, no todos juntos
+		var prendido := clampf((celulares_luz - azar / CELULARES_PARTE * 0.6) / 0.4, 0.0, 1.0)
+		if prendido <= 0.0:
+			continue
+		var vaiven := sin(t * 2.2 + azar * 40.0) * 5.0                 # mueven el brazo de lado a lado
+		var p := origen + Vector2(h.x + vaiven, hinchas_filas[h.fila] - HINCHA_ALTO - 6.0 - absf(sin(t * 1.1 + azar * 9.0)) * 3.0) * esc
+		var brillo := prendido * (0.85 + 0.15 * sin(t * 7.0 + azar * 30.0))
+		var r := 13.0 * esc
+		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r) * 1.5, Vector2(r, r) * 3.0), false, Color(0.8, 0.9, 1.0, 0.55 * brillo))
+		draw_circle(p, maxf(2.0, 3.0 * esc), Color(1.0, 1.0, 0.95, brillo))
