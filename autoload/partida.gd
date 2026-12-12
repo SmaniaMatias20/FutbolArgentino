@@ -673,6 +673,131 @@ func registrar_clasico_ganado(g_mio: int, g_rival: int):
 		fecha = Time.get_date_string_from_system(), dificultad = dificultad_torneo() if en_torneo() else int(opciones.dificultad)})
 	guardar()
 
+# ---------------------------------------------------------------- desafío del día
+## Un desafío por día, el mismo para todos: se arma con el azar sembrado con la fecha del
+## dispositivo (sin servidor). No da premios: solo lleva la racha de días seguidos cumplidos.
+const OBJETIVOS := {
+	ganar = "Ganale",
+	por_dos = "Ganale por 2 goles o más",
+	invicto = "Ganale sin que te hagan un gol",
+	cabeza = "Ganale con al menos un gol de cabeza",
+	tres = "Ganale metiendo 3 goles o más",
+	remontada = "Arrancás perdiendo 0-1: ¡dalo vuelta!",
+}
+var desafios := {ultimo = "", racha = 0, mejor = 0, total = 0}   # se guarda
+var desafio_activo := false
+var desafio := {}                 # el que se está jugando
+var _respaldo_desafio := {}
+
+## Fecha local de hoy y de ayer, "AAAA-MM-DD".
+func hoy() -> String:
+	return Time.get_date_string_from_system()
+
+func ayer() -> String:
+	var bias: int = Time.get_time_zone_from_system().get("bias", 0)
+	return Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()) + bias * 60 - 86400)
+
+## El desafío de una fecha: siempre el mismo para la misma fecha.
+func desafio_de(fecha: String) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("desafio-" + fecha)
+	var chicos := []
+	var grandes := []
+	for i in divisiones[0].equipos.size():
+		(grandes if str(divisiones[0].equipos[i].get("id", "")) in GRANDES else chicos).append(i)
+	var yo: int = chicos[rng.randi() % chicos.size()]
+	var otros := (grandes if rng.randf() < 0.65 else chicos).filter(func(i): return i != yo)
+	var rival: int = otros[rng.randi() % otros.size()]
+	var objetivos := OBJETIVOS.keys()
+	var finde: bool = Time.get_datetime_dict_from_datetime_string(fecha, true).weekday in [0, 6]
+	return {
+		fecha = fecha,
+		yo = Vector2i(0, yo), rival = Vector2i(0, rival),
+		local = rng.randf() < 0.5,
+		clima = rng.randi() % (CLIMAS.size() - 1),   # sin "Al azar"
+		horario = rng.randi() % (HORARIOS.size() - 1),
+		objetivo = str(objetivos[rng.randi() % objetivos.size()]),
+		especial = rng.randf() < 0.2,
+		dificultad = clampi((2 if finde else 1) + (1 if rng.randf() < 0.25 else 0), 0, DIFICULTADES.size() - 1),
+	}
+
+func desafio_de_hoy() -> Dictionary:
+	return desafio_de(hoy())
+
+## Racha vigente: si el último cumplido no fue hoy ni ayer, se cortó.
+func racha_actual() -> int:
+	return int(desafios.racha) if desafios.ultimo in [hoy(), ayer()] else 0
+
+func desafio_cumplido_hoy() -> bool:
+	return desafios.ultimo == hoy()
+
+func texto_desafio(d: Dictionary) -> String:
+	var rival: String = equipo(d.rival).nombre
+	var o: String = OBJETIVOS[d.objetivo]
+	if d.objetivo == "remontada":
+		return "%s contra %s. %s" % [equipo(d.yo).nombre, rival, o]
+	return "%s a %s con %s" % [o, rival, equipo(d.yo).nombre]
+
+func detalles_desafio(d: Dictionary) -> String:
+	return "%s · %s · %s · Dificultad %s%s" % ["De local" if d.local else "De visitante", HORARIOS[d.horario], CLIMAS[d.clima],
+		DIFICULTADES[d.dificultad][0].capitalize(), " · Modo Especial" if d.especial else ""]
+
+## Prepara el partido del desafío (guarda tus ajustes para devolverlos al terminar).
+func empezar_desafio():
+	if not desafio_activo:
+		_respaldo_desafio = {ajustes = ajustes.duplicate(), dificultad = opciones.dificultad, especial = opciones.get("especial", false),
+			equipo_j = equipo_j, equipo_r = equipo_r, estadio = estadio, modo = modo}
+	desafio = desafio_de_hoy()
+	desafio_activo = true
+	modo = Modo.CPU
+	equipo_j = desafio.yo
+	equipo_r = desafio.rival
+	estadio = 0 if desafio.local else estadio_de(desafio.rival)
+	if not desafio.local and estadio == 0:   # el rival no tiene cancha propia: jugás de local
+		desafio.local = true
+	ajustes.clima = desafio.clima
+	ajustes.horario = desafio.horario
+	ajustes.publico = 0
+	ajustes.goles = 0
+	ajustes.empate = true
+	ajustes.poder = true
+	opciones.dificultad = desafio.dificultad
+	opciones.especial = desafio.especial
+
+func terminar_desafio():
+	if not desafio_activo:
+		return
+	desafio_activo = false
+	var r := _respaldo_desafio
+	ajustes = r.ajustes
+	opciones.dificultad = r.dificultad
+	opciones.especial = r.especial
+	equipo_j = r.equipo_j
+	equipo_r = r.equipo_r
+	estadio = r.estadio
+	modo = r.modo
+
+## ¿Se cumplió el objetivo? g0/g1: tus goles y los del rival; cabeza: hiciste un gol de cabeza.
+func desafio_logrado(g0: int, g1: int, cabeza: bool) -> bool:
+	if g0 <= g1:
+		return false
+	match desafio.get("objetivo", "ganar"):
+		"por_dos": return g0 - g1 >= 2
+		"invicto": return g1 == 0
+		"cabeza": return cabeza
+		"tres": return g0 >= 3
+	return true
+
+## Anota el desafío cumplido (una vez por día) y actualiza la racha.
+func registrar_desafio_cumplido():
+	if desafio.get("fecha", "") != hoy() or desafios.ultimo == hoy():
+		return   # el desafío era de otro día (pasó la medianoche jugando) o ya estaba cumplido
+	desafios.racha = int(desafios.racha) + 1 if desafios.ultimo == ayer() else 1
+	desafios.mejor = maxi(int(desafios.mejor), int(desafios.racha))
+	desafios.total = int(desafios.total) + 1
+	desafios.ultimo = hoy()
+	guardar()
+
 ## Los cinco grandes: solo sus hinchadas tiran bengalas aéreas.
 const GRANDES := ["boca_juniors", "river_plate", "racing_club", "independiente", "san_lorenzo"]
 
@@ -883,12 +1008,17 @@ func abandonar_torneo():
 
 func guardar():
 	var c := ConfigFile.new()
-	c.set_value("opciones", "valores", opciones)
+	var op := opciones.duplicate()
+	if desafio_activo:   # no guardar la dificultad ni el modo del desafío como si fueran tuyos
+		op.dificultad = _respaldo_desafio.dificultad
+		op.especial = _respaldo_desafio.especial
+	c.set_value("opciones", "valores", op)
 	c.set_value("progreso", "titulos", titulos)
 	c.set_value("progreso", "vitrina", vitrina)
 	c.set_value("progreso", "logros", logros)
 	c.set_value("progreso", "contadores", contadores)
-	c.set_value("opciones", "ajustes", ajustes)
+	c.set_value("progreso", "desafios", desafios)
+	c.set_value("opciones", "ajustes", _respaldo_desafio.ajustes if desafio_activo else ajustes)
 	c.set_value("torneo", "torneos", torneos)
 	c.set_value("torneo", "seleccion", [equipo_j, modo])
 	c.save(ARCHIVO)
@@ -913,6 +1043,9 @@ func cargar():
 	if vitrina.is_empty():
 		_vitrina_desde_titulos()   # guardados viejos: solo tenían la cuenta por club
 	logros = c.get_value("progreso", "logros", {})
+	var ds = c.get_value("progreso", "desafios", {})
+	for k in ds:
+		desafios[k] = ds[k]
 	var cn = c.get_value("progreso", "contadores", {})
 	for k in cn:
 		contadores[k] = cn[k]

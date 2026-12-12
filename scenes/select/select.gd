@@ -21,6 +21,7 @@ var fila := 0
 var en_azar := false   # foco del teclado en el botón AL AZAR (↑ desde la primera fila de la grilla)
 
 func _ready():
+	Partida.terminar_desafio()   # si venías de un desafío, vuelven tus ajustes
 	match Partida.modo:
 		Partida.Modo.LIGA, Partida.Modo.COPA:
 			pasos = ["equipo", "previa"]

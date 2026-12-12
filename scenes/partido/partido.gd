@@ -158,6 +158,8 @@ func _ready():
 	tactil = DisplayServer.is_touchscreen_available()
 	var cpu := Partida.modo != Partida.Modo.VERSUS
 	jugadores = [_nuevo_jugador(1, false, Partida.equipo_j), _nuevo_jugador(-1, cpu, Partida.equipo_r)]
+	if Partida.desafio_activo and Partida.desafio.get("objetivo", "") == "remontada":
+		jugadores[1].goles = 1   # desafío "dalo vuelta": arrancás 0-1
 	# si las camisetas se parecen mucho, el visitante usa la alternativa (su color secundario)
 	var a: Color = jugadores[0].color
 	var b: Color = jugadores[1].color
@@ -1103,7 +1105,22 @@ func _terminar():
 	acciones_fin = []
 	var textos := []
 	var premio := ""
-	if Partida.modo == Partida.Modo.VERSUS:
+	if Partida.desafio_activo:
+		var logrado := Partida.desafio_logrado(g0, g1, gol_cabeza)
+		var ya := Partida.desafio_cumplido_hoy()
+		if logrado:
+			Partida.registrar_desafio_cumplido()
+		titulo = "¡DESAFÍO CUMPLIDO!" if logrado else "DESAFÍO NO CUMPLIDO"
+		var r := Partida.racha_actual()
+		if logrado and not ya:
+			premio = "Racha: %d %s" % [r, "día" if r == 1 else "días seguidos"]
+		elif logrado:
+			premio = "Ya lo habías cumplido hoy · Racha: %d" % r
+		else:
+			premio = Partida.OBJETIVOS[Partida.desafio.objetivo] + " · Podés intentarlo de nuevo"
+		textos = ["REINTENTAR", "MENÚ"]
+		acciones_fin = [_reiniciar, func(): _ir(Partida.MENU)]
+	elif Partida.modo == Partida.Modo.VERSUS:
 		titulo = "EMPATE" if g0 == g1 else "¡GANÓ %s!" % (jugadores[0].equipo.nombre if gano else jugadores[1].equipo.nombre).to_upper()
 		textos = ["REVANCHA", "CAMBIAR", "MENÚ"]
 		acciones_fin = [_reiniciar, func(): _ir(Partida.SELECCION), func(): _ir(Partida.MENU)]
@@ -1135,7 +1152,7 @@ func _terminar():
 		titulo = "¡GANASTE!" if gano else ("EMPATE" if g0 == g1 else "PERDISTE")
 		textos = ["REVANCHA", "CAMBIAR", "MENÚ"]
 		acciones_fin = [_reiniciar, func(): _ir(Partida.SELECCION), func(): _ir(Partida.MENU)]
-	if es_clasico and gano and Partida.modo != Partida.Modo.VERSUS:
+	if es_clasico and gano and Partida.modo != Partida.Modo.VERSUS and not Partida.desafio_activo:
 		Partida.registrar_clasico_ganado(g0, g1)
 		titulo = "¡GANASTE EL CLÁSICO!" if Partida.clasico() != "SUPERCLÁSICO" else "¡GANASTE EL SUPERCLÁSICO!"
 		premio = "♛ %s: nueva plaqueta en la vitrina" % Partida.clasico().capitalize()

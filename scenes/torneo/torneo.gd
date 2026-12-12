@@ -10,6 +10,7 @@ var t := 0.0
 var lienzo: Control
 
 func _ready():
+	Partida.terminar_desafio()   # si venías de un desafío, vuelven tus ajustes
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
 	if Partida.torneo.is_empty():
 		_ir(Partida.MENU)

@@ -252,3 +252,14 @@ Solo de noche y con público: cuando faltan 15 segundos (o durante todo el gol d
 ## Bengalas aéreas
 
 **Solo los cinco grandes** (Boca, River, Racing, Independiente y San Lorenzo, en `Partida.GRANDES`) cuando son locales. Un hincha al azar tira una bengala para arriba desde su lugar en la tribuna: sube zigzagueando, deja chispas y una estela de humo, y se apaga sola sin salirse de la pantalla. Son de los colores del local (los muy oscuros se aclaran para que brillen). Salen durante todo el recibimiento (más seguido en los clásicos) y en los goles del local (3 o 4, de a una; 4 a 6 en los clásicos). Sin público no hay.
+
+## Desafío del día
+
+- Primera opción del menú: **DESAFÍO DEL DÍA** (● si no lo jugaste hoy, ✔ si ya lo cumpliste, y la racha).
+- Cambia a la medianoche del dispositivo. Se arma con el azar sembrado con la fecha (`Partida.desafio_de(fecha)`), así que el mismo día es el mismo desafío para todos, sin servidor.
+- Siempre jugás con un equipo chico (no de los cinco grandes) contra un rival (65 % de las veces un grande), de local o de visitante, con clima y horario sorteados; 20 % de las veces en modo Especial. Dificultad Normal entre semana y Difícil el fin de semana (a veces un punto más).
+- Objetivos (`Partida.OBJETIVOS`): ganar, ganar por 2, ganar sin recibir goles, ganar con un gol de cabeza, ganar metiendo 3, y "dalo vuelta" (arrancás 0-1).
+- **Sin premios: solo la racha**, como Duolingo. Cumplirlo hoy suma 1 si lo cumpliste ayer; si no, vuelve a 1. Si pasa un día sin cumplirlo, la racha se corta. Se guarda también la mejor racha y el total cumplido (`progreso/desafios`).
+- Intentos ilimitados; cumplirlo dos veces el mismo día no suma. Si la medianoche pasa en medio del partido, ese desafío ya no cuenta.
+- Tus ajustes (clima, horario, público, dificultad, modo, equipos) se guardan antes y vuelven al salir del desafío.
+- Prueba: `tools/prueba_desafios.gd`.

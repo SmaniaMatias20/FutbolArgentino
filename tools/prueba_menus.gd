@@ -9,7 +9,13 @@ func _initialize():
 	change_scene_to_file("res://scenes/menu/menu.tscn")
 	await _esperar(20)
 	_ver("menu", "arranca en el menú")
-	# Partido vs PC: Enter en la primera opción -> selección
+	# Desafío del día (primera opción): Enter abre el cartel, Esc lo cierra
+	await _tecla(KEY_ENTER)
+	_ver_cond(current_scene.cartel_es_desafio, "DESAFÍO DEL DÍA abre su cartel")
+	await _tecla(KEY_ESCAPE)
+	_ver_cond(current_scene.cartel_controles == null, "Esc cierra el cartel del desafío")
+	# Partido vs PC: segunda opción -> selección
+	await _tecla(KEY_DOWN)
 	await _tecla(KEY_ENTER)
 	_ver("select", "PARTIDO VS PC abre la selección")
 	# elegir equipo, rival y lo que pida, con Enter, hasta llegar al partido
@@ -32,7 +38,7 @@ func _initialize():
 	await _esperar(10)
 	_ver("menu", "SALIR AL MENÚ vuelve al menú")
 	# Vitrina y volver
-	for i in 4:
+	for i in 5:
 		await _tecla(KEY_DOWN)
 	await _tecla(KEY_ENTER)
 	await _esperar(10)
@@ -40,6 +46,12 @@ func _initialize():
 	await _tecla(KEY_ESCAPE)
 	await _esperar(10)
 	_ver("menu", "Esc vuelve de la vitrina al menú")
+	# Desafío: Enter en el cartel arranca el partido del desafío
+	await _tecla(KEY_ENTER)
+	await _tecla(KEY_ENTER)
+	await _esperar(20)
+	_ver("partido", "Enter en el cartel del desafío arranca el partido")
+	_ver_cond(root.get_node("Partida").desafio_activo, "el partido es el del desafío")
 	print("\n%s" % ("TODO OK" if fallas == 0 else "%d FALLAS" % fallas))
 	quit()
 

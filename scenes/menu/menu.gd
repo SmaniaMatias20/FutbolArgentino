@@ -1,9 +1,9 @@
 extends Control
 ## Menú principal: modos de juego y opciones. Teclado (↑ ↓ Enter, Esc vuelve), mouse o dedo.
 
-const PRINCIPAL := ["cpu", "versus", "liga", "copa", "vitrina", "opciones", "salir"]
+const PRINCIPAL := ["desafio", "cpu", "versus", "liga", "copa", "vitrina", "opciones", "salir"]
 const OPCIONES := ["dificultad", "tiempo", "hinchada", "efectos", "temblor", "pantalla", "controles", "volver"]
-const ICONOS := {continuar_liga = "▶", continuar_copa = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", vitrina = "♛", opciones = "≡", salir = "✕",
+const ICONOS := {desafio = "⚑", temblor = "≈", continuar_liga = "▶", continuar_copa = "▶", cpu = "●", versus = "◆", liga = "≣", copa = "★", vitrina = "♛", opciones = "≡", salir = "✕",
 	dificultad = "≡", tiempo = "◷", hinchada = "♫", efectos = "♪", pantalla = "□", controles = "✚", volver = "◀"}
 const ANCHO := 440.0
 const ALTO := 44.0
@@ -23,9 +23,11 @@ var elegido := 0
 var en_opciones := false
 var subtitulo: Label
 var cartel_controles: Control
+var cartel_es_desafio := false
 var ayuda: HBoxContainer
 
 func _ready():
+	Partida.terminar_desafio()   # si venías de un desafío, vuelven tus ajustes
 	Estilo.fondo(self, load("res://assets/fondos/menu.png"), 0.92)
 	Estilo.logo(self, Vector2(576, 104), 0.6)
 	subtitulo = Estilo.etiqueta("", 18, Vector2(0, 178), Vector2(1152, 30), Estilo.ORO)
@@ -55,9 +57,10 @@ func _armar():
 	else:
 		Estilo.ayuda_llenar(ayuda, [["↑ ↓", "Elegir"], ["ENTER", "Aceptar"], ["CLIC", "También con el mouse"]])
 	var y0 := 214.0
+	var paso := minf(PASO, 392.0 / items.size())   # con muchas opciones (torneos en curso) se juntan un poco
 	for i in items.size():
-		var b := Estilo.boton("", ICONOS[items[i]], Vector2(ANCHO, ALTO), 19)
-		b.position = Vector2(576 - ANCHO / 2, y0 + i * PASO)
+		var b := Estilo.boton("", ICONOS.get(items[i], "●"), Vector2(ANCHO, minf(ALTO, paso - 4)), 19)
+		b.position = Vector2(576 - ANCHO / 2, y0 + i * paso)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
 		b.gui_input.connect(_click.bind(i))
 		b.mouse_entered.connect(func(): elegido = i; _pintar())
@@ -67,7 +70,9 @@ func _armar():
 	_pintar()
 
 func _textos() -> Dictionary:
-	return {continuar_liga = "CONTINUAR LIGA", continuar_copa = "CONTINUAR COPA",
+	var racha := Partida.racha_actual()
+	var desafio := "DESAFÍO DEL DÍA" + ("  ✔" if Partida.desafio_cumplido_hoy() else "  ●") + ("   RACHA %d" % racha if racha > 0 else "")
+	return {desafio = desafio, continuar_liga = "CONTINUAR LIGA", continuar_copa = "CONTINUAR COPA",
 		cpu = "PARTIDO VS PC", versus = "2 JUGADORES", liga = "TORNEO DE LIGA", copa = "COPA ARGENTINA",
 		vitrina = "VITRINA",
 		opciones = "OPCIONES", salir = "SALIR",
@@ -104,6 +109,17 @@ func _click(ev: InputEvent, i: int):
 		_activar(-1 if ev.position.x < 210 else 1)
 
 func _unhandled_input(ev: InputEvent):
+	if cartel_controles and cartel_es_desafio:
+		if ev.is_action_pressed("ui_accept") or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+			Partida.empezar_desafio()
+			_ir(Partida.PARTIDO)
+		elif ev.is_action_pressed("ui_cancel") or (ev is InputEventMouseButton and ev.pressed):
+			cartel_controles.queue_free()
+			cartel_controles = null
+			cartel_es_desafio = false
+			_armar()
+			get_viewport().set_input_as_handled()
+		return
 	if cartel_controles:
 		if ev.is_action_pressed("ui_accept") or ev.is_action_pressed("ui_cancel") or (ev is InputEventMouseButton and ev.pressed):
 			cartel_controles.queue_free()
@@ -134,6 +150,8 @@ func _abrir_opciones(si: bool):
 
 func _activar(d: int):
 	match items[elegido]:
+		"desafio":
+			_mostrar_desafio()
 		"cpu":
 			Partida.modo = Partida.Modo.CPU; _ir(Partida.SELECCION)
 		"versus":
@@ -190,6 +208,39 @@ func _mostrar_controles():
 	p.add_child(Estilo.etiqueta(CONTROLES_TXT, 17, Vector2(20, 60), Vector2(820, 250)))
 	p.add_child(Estilo.etiqueta("Enter, Esc o tocá para volver", 14, Vector2(0, 318), Vector2(860, 30), Color(1, 1, 1, 0.7)))
 	move_child(ayuda.get_parent().get_child(ayuda.get_index() - 1), -1)   # la barra de ayuda queda arriba del cartel
+	move_child(ayuda, -1)
+
+## Cartel del desafío del día: qué hay que hacer, en qué condiciones y la racha. Enter juega.
+func _mostrar_desafio():
+	var d := Partida.desafio_de_hoy()
+	Estilo.ayuda_llenar(ayuda, [["ENTER", "Jugar"], ["ESC", "Volver"]])
+	cartel_controles = Control.new()
+	cartel_es_desafio = true
+	cartel_controles.size = Vector2(1152, 648)
+	add_child(cartel_controles)
+	var oscuro := ColorRect.new()
+	oscuro.color = Color(0, 0, 0, 0.6)
+	oscuro.position = Vector2(-600, -400)   # tapa toda la pantalla, aunque sea más alta o ancha que 1152x648
+	oscuro.size = Vector2(2400, 1600)
+	oscuro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cartel_controles.add_child(oscuro)
+	var p := Estilo.panel(Vector2(146, 120), Vector2(860, 420), Estilo.ORO)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cartel_controles.add_child(p)
+	var fecha: Dictionary = Time.get_date_dict_from_system()
+	p.add_child(Estilo.etiqueta("DESAFÍO DEL DÍA · %02d/%02d" % [fecha.day, fecha.month], 26, Vector2(0, 14), Vector2(860, 40), Estilo.ORO))
+	p.add_child(Estilo.etiqueta("%s  vs  %s" % [Partida.equipo(d.yo).nombre.to_upper(), Partida.equipo(d.rival).nombre.to_upper()], 24, Vector2(0, 74), Vector2(860, 40)))
+	var obj := Estilo.etiqueta(Partida.texto_desafio(d), 21, Vector2(30, 128), Vector2(800, 64), Estilo.CELESTE)
+	obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p.add_child(obj)
+	p.add_child(Estilo.etiqueta(Partida.detalles_desafio(d), 17, Vector2(0, 204), Vector2(860, 30), Color(1, 1, 1, 0.85)))
+	var racha := Partida.racha_actual()
+	var estado := "✔ Ya lo cumpliste hoy" if Partida.desafio_cumplido_hoy() else ("¡No cortes la racha!" if racha > 0 else "Cumplilo para empezar una racha")
+	p.add_child(Estilo.etiqueta("RACHA: %d %s" % [racha, "día" if racha == 1 else "días"], 30, Vector2(0, 250), Vector2(860, 44), Estilo.ORO))
+	p.add_child(Estilo.etiqueta("Mejor racha: %d · Cumplidos: %d" % [int(Partida.desafios.mejor), int(Partida.desafios.total)], 16, Vector2(0, 296), Vector2(860, 26), Color(1, 1, 1, 0.75)))
+	p.add_child(Estilo.etiqueta(estado, 18, Vector2(0, 326), Vector2(860, 30)))
+	p.add_child(Estilo.etiqueta("ENTER o tocá para jugar  ·  ESC para volver", 15, Vector2(0, 378), Vector2(860, 26), Color(1, 1, 1, 0.7)))
+	move_child(ayuda.get_parent().get_child(ayuda.get_index() - 1), -1)
 	move_child(ayuda, -1)
 
 func _ir(escena: String):

@@ -30,6 +30,7 @@ const L_ORIGEN := Vector2(26, 120)
 const L_SEP := Vector2(10, 10)
 
 func _ready():
+	Partida.terminar_desafio()   # si venías de un desafío, vuelven tus ajustes
 	fuente = load("res://assets/fonts/DejaVuSans-Bold.ttf")
 	for k in TROFEOS:
 		if ResourceLoader.exists(TROFEOS[k]):
