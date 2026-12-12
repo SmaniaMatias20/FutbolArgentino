@@ -2814,7 +2814,7 @@ const GRAV_AEREA := 300.0
 var chispas_aereas: Array = []    # {pos, vel, vida, dur, color, r, humo}
 
 func _tirar_bengala_aerea():
-	if hinchas.is_empty() or Partida.asistencia() <= 0.0:
+	if hinchas.is_empty() or Partida.asistencia() <= 0.0 or not Partida.local_es_grande():
 		return
 	var h: Dictionary = hinchas.pick_random()
 	var p := hinchada_origen + Vector2(h.x, hinchas_filas[h.fila] - HINCHA_ALTO * 0.6) * hinchada_esc

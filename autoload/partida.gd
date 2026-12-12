@@ -673,6 +673,12 @@ func registrar_clasico_ganado(g_mio: int, g_rival: int):
 		fecha = Time.get_date_string_from_system(), dificultad = dificultad_torneo() if en_torneo() else int(opciones.dificultad)})
 	guardar()
 
+## Los cinco grandes: solo sus hinchadas tiran bengalas aéreas.
+const GRANDES := ["boca_juniors", "river_plate", "racing_club", "independiente", "san_lorenzo"]
+
+func local_es_grande() -> bool:
+	return str(equipo(equipo_local()).get("id", "")) in GRANDES
+
 func colores_hinchada() -> Array:
 	var q := equipo(equipo_local())
 	return [Color(q.c1), Color(q.c2)]

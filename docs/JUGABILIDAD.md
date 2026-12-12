@@ -251,4 +251,4 @@ Solo de noche y con público: cuando faltan 15 segundos (o durante todo el gol d
 
 ## Bengalas aéreas
 
-Un hincha al azar tira una bengala para arriba desde su lugar en la tribuna: sube zigzagueando, deja chispas y una estela de humo, y se apaga sola sin salirse de la pantalla. Son de los colores del local (los muy oscuros se aclaran para que brillen). Salen durante todo el recibimiento (más seguido en los clásicos) y en los goles del local (3 o 4, de a una; 4 a 6 en los clásicos). Sin público no hay.
+**Solo los cinco grandes** (Boca, River, Racing, Independiente y San Lorenzo, en `Partida.GRANDES`) cuando son locales. Un hincha al azar tira una bengala para arriba desde su lugar en la tribuna: sube zigzagueando, deja chispas y una estela de humo, y se apaga sola sin salirse de la pantalla. Son de los colores del local (los muy oscuros se aclaran para que brillen). Salen durante todo el recibimiento (más seguido en los clásicos) y en los goles del local (3 o 4, de a una; 4 a 6 en los clásicos). Sin público no hay.
