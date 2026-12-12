@@ -1719,7 +1719,7 @@ func _dibujar_tribuna():
 	var tinte: Color = [Color.WHITE, Color(1, 1, 1), Color(1.0, 0.86, 0.76)][horario]
 	if clima in [1, 4]:
 		tinte = tinte.darkened(0.25)
-	tinte = tinte.darkened(0.4 * celulares_luz)   # con las linternas prendidas, la tribuna queda en penumbra
+	tinte = tinte.darkened(0.5 * celulares_luz)   # con las linternas prendidas, la tribuna queda en penumbra
 	if tribuna_sin_cielo:
 		_dibujar_cielo()
 	draw_texture_rect(tex_tribuna, Rect2((W - ancho) / 2, arriba, ancho, tex_tribuna.get_height() * esc), false, tinte)
@@ -2788,6 +2788,7 @@ func _dibujar_celulares(origen: Vector2, esc: float):
 		var vaiven := sin(t * 2.2 + azar * 40.0) * 5.0                 # mueven el brazo de lado a lado
 		var p := origen + Vector2(h.x + vaiven, hinchas_filas[h.fila] - HINCHA_ALTO - 6.0 - absf(sin(t * 1.1 + azar * 9.0)) * 3.0) * esc
 		var brillo := prendido * (0.85 + 0.15 * sin(t * 7.0 + azar * 30.0))
-		var r := 13.0 * esc
-		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r) * 1.5, Vector2(r, r) * 3.0), false, Color(0.8, 0.9, 1.0, 0.55 * brillo))
-		draw_circle(p, maxf(2.0, 3.0 * esc), Color(1.0, 1.0, 0.95, brillo))
+		var r := 16.0 * esc
+		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r) * 2.2, Vector2(r, r) * 4.4), false, Color(0.75, 0.88, 1.0, 0.35 * brillo))   # halo grande
+		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(0.92, 0.97, 1.0, 0.95 * brillo))       # resplandor
+		draw_circle(p, maxf(2.6, 4.0 * esc), Color(1.0, 1.0, 1.0, brillo))                                                          # la linterna
