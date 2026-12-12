@@ -248,3 +248,7 @@ Cada 14 a 24 segundos (el primero entre 8 y 14) pasa un evento al azar, de a uno
 ## Luces de celulares
 
 Solo de noche y con público: cuando faltan 15 segundos (o durante todo el gol de oro), 3 de cada 10 hinchas levantan el celular con la linterna prendida. Se van prendiendo de a uno, mueven el brazo de lado a lado y la tribuna queda en penumbra para que se luzcan. Al terminar el partido se apagan de a poco.
+
+## Bengalas aéreas
+
+Un hincha al azar tira una bengala para arriba desde su lugar en la tribuna: sube zigzagueando, deja chispas y una estela de humo, y se apaga sola sin salirse de la pantalla. Son de los colores del local (los muy oscuros se aclaran para que brillen). Salen durante todo el recibimiento (más seguido en los clásicos) y en los goles del local (3 o 4, de a una; 4 a 6 en los clásicos). Sin público no hay.

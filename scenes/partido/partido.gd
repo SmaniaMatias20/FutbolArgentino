@@ -287,6 +287,7 @@ func _physics_process(dt: float):
 		return
 	_actualizar_bengalas(dt)
 	_mover_humo_cancha(dt)
+	_mover_bengalas_aereas(dt)
 	_mover_papelitos(dt)
 	estado_t += dt
 	_mover_clima(dt)
@@ -298,6 +299,10 @@ func _physics_process(dt: float):
 			if proxima_bengala_rec <= 0.0:
 				_tirar_bengalas(3)
 				proxima_bengala_rec = randf_range(0.6, 1.2) * (0.6 if es_clasico else 1.0)
+			proxima_aerea_rec -= dt
+			if proxima_aerea_rec <= 0.0:
+				_tirar_bengala_aerea()
+				proxima_aerea_rec = randf_range(0.35, 0.8) * (0.6 if es_clasico else 1.0)
 			if estado_t > rec_duracion:
 				_fin_recibimiento()
 		"previa":
@@ -908,6 +913,7 @@ func _revisar_gol(p: Dictionary):
 	bronca = 0.0 if j.local else 1.0
 	if j.local:
 		_tirar_bengalas(3 if es_clasico else randi_range(2, 3))
+		aereas_pendientes += randi_range(4, 6) if es_clasico else randi_range(3, 4)
 	sacudida = 0.7
 	retumbo = maxf(retumbo, 1.0 if j.local else 0.45)   # con gol del local se viene abajo el estadio
 	_vibrar(450 if j.local else 250)
@@ -1878,6 +1884,8 @@ func _hornear_hinchada(hc: Array):
 		hinchada_tex.append(compases)
 
 func _dibujar_hinchada(origen: Vector2, esc: float, tinte: Color):
+	hinchada_origen = origen
+	hinchada_esc = esc
 	var luz := tinte.darkened(0.1 if horario == 1 else 0.3)
 	if not hinchada_tex.is_empty():
 		var momento := 1 if festejo > 0.2 else (2 if bronca > 0.2 else 0)
@@ -2543,6 +2551,7 @@ func _mover_eventos(dt: float):
 	luz_evento = quiere if evento in ["apagon", "tension"] and quiere != luz_evento and randf() < 0.5 else lerpf(luz_evento, quiere, minf(1.0, dt * 8))
 
 func _dibujar_evento():
+	_dibujar_bengalas_aereas()
 	if estado == "fin":
 		return
 	_dibujar_humo_cancha()
@@ -2792,3 +2801,80 @@ func _dibujar_celulares(origen: Vector2, esc: float):
 		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r) * 2.2, Vector2(r, r) * 4.4), false, Color(0.75, 0.88, 1.0, 0.35 * brillo))   # halo grande
 		draw_texture_rect(tex_nube, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(0.92, 0.97, 1.0, 0.95 * brillo))       # resplandor
 		draw_circle(p, maxf(2.6, 4.0 * esc), Color(1.0, 1.0, 1.0, brillo))                                                          # la linterna
+
+# ---- bengalas aéreas: un hincha la tira para arriba desde la tribuna; sube dejando chispas y humo
+
+var hinchada_origen := Vector2.ZERO
+var hinchada_esc := 1.0
+var bengalas_aereas: Array = []   # {pos, vel, vida, dur, color}
+var aereas_pendientes := 0        # las que faltan tirar en el festejo de un gol
+var proxima_aerea := 0.0
+var proxima_aerea_rec := 0.3
+const GRAV_AEREA := 300.0
+var chispas_aereas: Array = []    # {pos, vel, vida, dur, color, r, humo}
+
+func _tirar_bengala_aerea():
+	if hinchas.is_empty() or Partida.asistencia() <= 0.0:
+		return
+	var h: Dictionary = hinchas.pick_random()
+	var p := hinchada_origen + Vector2(h.x, hinchas_filas[h.fila] - HINCHA_ALTO * 0.6) * hinchada_esc
+	# del color del local; los muy oscuros (azul marino, negro) se aclaran para que brillen
+	var col: Color = Partida.colores_hinchada().pick_random()
+	if col.get_luminance() < 0.35:
+		col = col.lightened(0.45)
+	# sube hasta un tope al azar dentro de la pantalla, sin salirse por arriba
+	var tope := -extra + randf_range(50.0, 150.0)
+	var subida := maxf(60.0, p.y - tope)
+	var vy := -sqrt(2.0 * GRAV_AEREA * subida)
+	bengalas_aereas.append({pos = p, vel = Vector2(randf_range(-70, 70), vy), vida = 0.0, dur = -vy / GRAV_AEREA + randf_range(0.2, 0.5), color = col})
+
+func _mover_bengalas_aereas(dt: float):
+	if aereas_pendientes > 0:   # después de un gol salen de a una, escalonadas
+		proxima_aerea -= dt
+		if proxima_aerea <= 0.0:
+			_tirar_bengala_aerea()
+			aereas_pendientes -= 1
+			proxima_aerea = randf_range(0.2, 0.5)
+	for b in bengalas_aereas:
+		b.vida += dt
+		b.vel.y += GRAV_AEREA * dt
+		b.vel.x += sin(b.vida * 9.0) * 60.0 * dt      # zigzaguea un poco, como las de verdad
+		b.pos += b.vel * dt
+		for k in 3:   # chispas
+			chispas_aereas.append({pos = b.pos, vel = -b.vel * 0.15 + Vector2(randf_range(-60, 60), randf_range(-30, 60)),
+				vida = 0.0, dur = randf_range(0.25, 0.5), color = b.color.lerp(Color(1, 1, 0.8), randf() * 0.6), r = randf_range(1.5, 3.0), humo = false})
+		if randf() < 0.7:   # estela de humo
+			chispas_aereas.append({pos = b.pos, vel = Vector2(randf_range(-15, 15), randf_range(-10, 10)),
+				vida = 0.0, dur = randf_range(1.8, 2.6), color = b.color.lerp(Color(0.85, 0.85, 0.85), 0.55), r = randf_range(5, 8), humo = true})
+	bengalas_aereas = bengalas_aereas.filter(func(b): return b.vida < b.dur)
+	for c in chispas_aereas:
+		c.vida += dt
+		c.pos += c.vel * dt
+		if c.humo:
+			c.r += 16.0 * dt
+			c.vel.y -= 8.0 * dt
+		else:
+			c.vel.y += 300.0 * dt
+	chispas_aereas = chispas_aereas.filter(func(c): return c.vida < c.dur)
+
+func _dibujar_bengalas_aereas():
+	if bengalas_aereas.is_empty() and chispas_aereas.is_empty():
+		return
+	_preparar_nube()
+	for c in chispas_aereas:
+		var k: float = c.vida / c.dur
+		var p: Vector2 = c.pos + desplazo
+		if c.humo:
+			var col: Color = c.color
+			col.a = 0.35 * (1.0 - k)
+			draw_texture_rect(tex_nube, Rect2(p - Vector2(c.r, c.r), Vector2(c.r, c.r) * 2), false, col)
+		else:
+			var col2: Color = c.color
+			col2.a = 1.0 - k
+			draw_circle(p, c.r * (1.0 - k * 0.5), col2)
+	for b in bengalas_aereas:
+		var p: Vector2 = b.pos + desplazo
+		var parpadeo := 0.85 + 0.15 * sin(b.vida * 50.0)
+		draw_texture_rect(tex_nube, Rect2(p - Vector2(30, 30), Vector2(60, 60)), false, Color(b.color.r, b.color.g, b.color.b, 0.55 * parpadeo))
+		draw_texture_rect(tex_nube, Rect2(p - Vector2(10, 10), Vector2(20, 20)), false, Color(1, 1, 0.9, parpadeo))
+		draw_circle(p, 3.5, Color(1, 1, 1))
